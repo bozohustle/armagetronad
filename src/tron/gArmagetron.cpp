@@ -687,7 +687,20 @@ struct SDLSoundCleanup
 #endif
 }
 
+#if defined(WIN32) && !defined(DEDICATED)
+// Laptops with two GPUs: these exports ask the NVIDIA (Optimus) and AMD (PowerXpress)
+// drivers to run the game on the dedicated GPU instead of the integrated one.
+extern "C"
+{
+    __declspec(dllexport) unsigned long NvOptimusEnablement = 0x00000001;
+    __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
+#endif
+
 int main(int argc,char **argv){
+    // Windows: timer resolution, power throttling, priority
+    tSetupPerformance();
+
     //std::cout << "enter\n";
     //  net_test();
 

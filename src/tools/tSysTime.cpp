@@ -286,6 +286,34 @@ void tPreciseSleep( double seconds )
         YieldProcessor();
 }
 
+// Windows tuning, called once at startup:
+// - 1 ms timer period for the whole run (see above)
+// - opt out of Windows 11 power throttling (EcoQoS): keep full CPU speed, and keep
+//   the 1 ms timer even while the window is covered or minimised
+// - above-normal priority, so background programs don't steal the game's time slice
+void tSetupPerformance()
+{
+    st_timerResolution.Ensure();
+
+    typedef BOOL (WINAPI *SetProcInfo)( HANDLE, int, LPVOID, DWORD );
+    SetProcInfo setInfo = (SetProcInfo)GetProcAddress( GetModuleHandleA( "kernel32.dll" ), "SetProcessInformation" );
+    if( setInfo )
+    {
+        struct { ULONG Version, ControlMask, StateMask; } throttling;
+        throttling.Version = 1;          // PROCESS_POWER_THROTTLING_CURRENT_VERSION
+        throttling.ControlMask = 0x1 | 0x4; // EXECUTION_SPEED | IGNORE_TIMER_RESOLUTION
+        throttling.StateMask = 0;           // = never throttle
+        if( !setInfo( GetCurrentProcess(), 4 /* ProcessPowerThrottling */, &throttling, sizeof( throttling ) ) )
+        {
+            // Windows 10 doesn't know the timer flag
+            throttling.ControlMask = 0x1;
+            setInfo( GetCurrentProcess(), 4, &throttling, sizeof( throttling ) );
+        }
+    }
+
+    SetPriorityClass( GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS );
+}
+
 void usleep(int x)
 {
     st_timerResolution.Ensure();
@@ -405,6 +433,8 @@ bool tTimerIsAccurate()
 {
     return true; // always on unix
 }
+
+void tSetupPerformance(){}
 
 #include <time.h>
 void tPreciseSleep( double seconds )

@@ -1,9 +1,12 @@
 # Armagetron Advanced 0.4 experimental: smoothness fixes
 
-This branch is the stock 0.4.0 experimental client (trunk `c2669d71`) with two Windows timing fixes and nothing else:
+This branch is the stock 0.4.0 experimental client (trunk `c2669d71`) with Windows performance fixes and nothing else:
 
 - **Precise game clock.** On Windows, 0.4 ran its game clock on `GetTickCount()`, which only moves every ~15.6 ms, and then smoothed it. Above 64 fps, cycles moved in uneven jumps and lagged slightly behind. It now uses the high-precision counter, as the Linux and Mac versions (and stable 0.2.8/0.2.9) do (`src/tools/tSysTime.cpp`).
 - **Precise frame pacing.** The frame rate cap (`MAX_FPS`) and the vsync low-latency delay slept with millisecond `SDL_Delay`, which Windows rounds up to 15.6 ms. They now use a precise sleep (`tPreciseSleep`), so frames are evenly spaced (`src/render/rSysdep.cpp`).
+
+- **Dedicated GPU on laptops.** The exe asks NVIDIA Optimus and AMD switchable-graphics drivers to use the dedicated GPU instead of the integrated one (`src/tron/gArmagetron.cpp`).
+- **No power throttling, higher priority.** At startup the game opts out of Windows power throttling (EcoQoS) and runs at above-normal priority, so background programs don't interrupt its frames (`tSetupPerformance` in `src/tools/tSysTime.cpp`).
 
 Windows download: see this repository's **Releases**.
 
