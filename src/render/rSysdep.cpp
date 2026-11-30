@@ -833,7 +833,9 @@ public:
         // delay
         if( opt == rSysDep::rSwap_Latency && delay_ > smallDelay )
         {
-            tDelay( int(delay_ * 1000 * 1000) );
+            // an accurate delay; a late wake-up here misses vsync
+            if( !tRecorder::IsPlayingBack() )
+                tPreciseSleep( delay_ );
         }
     }
 protected:
@@ -1389,7 +1391,9 @@ void sr_LimitFPS()
         const double target_now_time = last_time + SPF;
         if (now_time < target_now_time)
         {
-            SDL_Delay(round(1000 * (target_now_time - now_time)));
+            // SDL_Delay only does whole milliseconds, and on Windows a 2 ms
+            // delay used to take 15.6 ms, so frames alternated short/long.
+            tPreciseSleep(target_now_time - now_time);
             last_time = target_now_time;
         }
         else
