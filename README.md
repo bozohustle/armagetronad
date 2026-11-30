@@ -6,6 +6,7 @@ A modded 0.4.0 experimental client (based on trunk `c2669d71`):
 - **Key overlay**: small key caps on screen that light up while you hold your driving keys. You can move and resize it (`src/tron/gKeyOverlay.cpp`).
 - **Frame time graph** (`PERF_HUD`): FPS, 1% low, worst frame, hitches and a graph of recent frames (`src/tron/gPerfHud.cpp`).
 - **Smoothness fixes for Windows**: a precise game clock (it used to tick in ~15.6 ms steps) and precise frame pacing for `MAX_FPS` and vsync (`src/tools/tSysTime.cpp`, `src/render/rSysdep.cpp`).
+- **Windows performance**: runs on the dedicated GPU on NVIDIA/AMD switchable-graphics laptops, opts out of Windows power throttling, and runs at above-normal priority (`src/tron/gArmagetron.cpp`, `tSetupPerformance` in `src/tools/tSysTime.cpp`).
 
 Settings are under Display Settings > Second Monitor / Key Overlay / Frame time graph. Windows download: see this repository's **Releases**.
 
