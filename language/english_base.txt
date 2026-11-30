@@ -1212,6 +1212,63 @@ input_cockpit_key_4_text			Cockpit key 4
 input_cockpit_key_5_text			Cockpit key 5
 
 input_cockpit_key_1_help			Cockpit keys can trigger actions, such as showing/hiding parts of the cockpit. Their actual effect depends on the cockpit file you use.
+
+# custom client: second-monitor window
+input_companion_toggle_text		Monitor 2: open / close
+input_companion_toggle_help		Opens or closes the second-monitor window (map, players, toggles).
+input_companion_mode_next_text		Monitor 2: next gamemode
+input_companion_mode_next_help		Cycles the second-monitor window's gamemode: auto, fortress, sumo, race, deathmatch.
+input_companion_view_next_text		Monitor 2: next map view
+input_companion_view_next_help		Cycles the map view of the current gamemode (arena, me, bases, ring, goal).
+input_companion_zoom_in_text		Monitor 2: zoom in
+input_companion_zoom_in_help		Zooms the second-monitor map in.
+input_companion_zoom_out_text		Monitor 2: zoom out
+input_companion_zoom_out_help		Zooms the second-monitor map out.
+input_companion_rotate_text		Monitor 2: map rotation
+input_companion_rotate_help		Cycles what points up on the second-monitor map: north, spawn direction, heading.
+input_companion_names_text		Monitor 2: names
+input_companion_names_help		Shows or hides player names on the second-monitor map.
+input_companion_special_text		Monitor 2: mode extra
+input_companion_special_help		Toggles the gamemode's extra: enemy zone only (fortress), edge distance (sumo), goal line (race), nearest enemy (deathmatch).
+input_companion_map_only_text		Monitor 2: map only
+input_companion_map_only_help		Switches the second-monitor window between the full layout and the map filling the whole screen.
+companion_menu_text			Second Monitor
+companion_menu_help			Settings for the second-monitor window: map, player counts, player list and gamemode toggles.
+companion_menu				Second Monitor
+companion_enabled_text			Second monitor window
+companion_enabled_help			Opens a window with the map, player counts and player list on your other monitor. It stays closed if only one monitor is connected (unless "Windowed" is on).
+companion_hide_hud_text			Hide map on main screen
+companion_hide_hud_help			While the second-monitor window is open, the cockpit map on the main screen is hidden.
+companion_free_mouse_text		Free mouse
+companion_free_mouse_help		Lets the mouse leave the game so you can click the second-monitor window. The cursor stays hidden over the game.
+companion_windowed_text			Windowed
+companion_windowed_help			Shows the second-monitor window as a normal resizable window instead of borderless full monitor. Also lets it open with only one monitor.
+companion_display_text			Monitor
+companion_display_help			Which monitor to use: -1 picks the first one that isn't showing the game.
+companion_fps_text			Frame rate
+companion_fps_help			How often the second-monitor window is redrawn per second.
+companion_round_reset_text		Whole map each round
+companion_round_reset_help		At the start of every round the second-monitor map goes back to the whole arena (ARENA view, 1x zoom), in every gamemode.
+companion_map_only_text			Map only
+companion_map_only_help			The second-monitor window shows only the map, filling the screen. Move the mouse over it for a button to bring the panels back.
+input_key_overlay_move_text			Key overlay: move
+input_key_overlay_move_help			Frees the mouse so you can drag the key overlay anywhere. Scroll to resize, Enter to finish, Esc to cancel.
+input_key_overlay_toggle_text		Key overlay: show/hide
+input_key_overlay_toggle_help		Shows or hides the key overlay.
+input_perf_hud_toggle_text			Frame time graph: show/hide
+input_perf_hud_toggle_help			Shows or hides the frame rate and frame time graph in the top left corner.
+perf_hud_text						Frame time graph
+perf_hud_help						Shows the frame rate, frame times and hitches in the top left corner, so you can see how smooth the game runs.
+companion_threaded_text				Draw on its own thread
+companion_threaded_help				Draws the second monitor on its own thread so it never holds up the game's frames. Switch off only if the second monitor stays black.
+key_overlay_menu					Key Overlay
+key_overlay_menu_help				Small key caps on screen that light up while you hold your driving keys.
+key_overlay_enabled_text			Show key overlay
+key_overlay_enabled_help			Shows your driving keys on screen and lights each one up while it's held.
+key_overlay_size_text				Size
+key_overlay_size_help				How big the key caps are.
+key_overlay_move_text				Move overlay
+key_overlay_move_help				Drag the overlay with the mouse to where you want it. Scroll to resize, Enter to finish, Esc to cancel.
 input_cockpit_key_2_help			Cockpit keys can trigger actions, such as showing/hiding parts of the cockpit. Their actual effect depends on the cockpit file you use.
 input_cockpit_key_3_help			Cockpit keys can trigger actions, such as showing/hiding parts of the cockpit. Their actual effect depends on the cockpit file you use.
 input_cockpit_key_4_help			Cockpit keys can trigger actions, such as showing/hiding parts of the cockpit. Their actual effect depends on the cockpit file you use.

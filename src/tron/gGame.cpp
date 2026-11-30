@@ -31,7 +31,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "eGrid.h"
 #include "eTeam.h"
 #include "tSysTime.h"
+#include "gKeyOverlay.h"
+#include "gPerfHud.h"
 #include "gGame.h"
+#include "gCompanion.h"
 #include "rTexture.h"
 #include "gWall.h"
 #include "rConsole.h"
@@ -160,6 +163,12 @@ static REAL sg_waitForExternalScriptTimeout = 3;
 static tSettingItem<REAL> sg_waitForExternalScriptTimeoutConf( "WAIT_FOR_EXTERNAL_SCRIPT_TIMEOUT", sg_waitForExternalScriptTimeout );
 
 static nSettingItemWatched<tString> conf_mapfile("MAP_FILE",mapfile, nConfItemVersionWatcher::Group_Breaking, 8 );
+
+// custom client: the second-monitor window shows the map name
+tString const & sg_GetMapFile()
+{
+    return mapfile;
+}
 
 static int sg_warmupMinPlayers = 2;
 static tSettingItem< int > sg_warmupMinPlayersConf("WARMUP_MIN_PLAYERS", sg_warmupMinPlayers);
@@ -1324,6 +1333,7 @@ void init_game_camera(eGrid *grid){
             lastTime_gameloop=lastTimeTimestep=0;
         }
     cCockpit::BeforeRoundProcess();
+    sg_CompanionNewRound(); // custom client: second-monitor map back to the whole arena
 #else
     se_ResetGameTimer( -PREPARE_TIME - sg_extraRoundTime );
     se_PauseGameTimer(false, eTIMER_PAUSE_GAME);
@@ -1422,6 +1432,12 @@ void RenderAllViewports(eGrid *grid){
     {
         sr_con.Render();
     }
+
+    // custom client: key overlay on top of the HUD
+    sg_KeyOverlayRender( false );
+
+    // custom client: frame time graph
+    sg_PerfHudRender();
 
 #ifdef POWERPAK_DEB
     if (pp_out){
@@ -1699,6 +1715,8 @@ static void sg_StopQuickExit()
 // return code: false if there was an error or abort
 bool ConnectToServerCore(nServerInfoBase *server)
 {
+    if ( server )
+        sg_CompanionSetServerName( server->GetName() );
     tASSERT( server );
 
     sr_SetWindowTitle(tOutput("$window_title_connecting",

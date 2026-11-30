@@ -2,6 +2,7 @@
 #define Z_SHAPE_H
 
 #include "tValue.h"
+#include <vector>
 #include "rColor.h"
 #include <boost/shared_ptr.hpp>
 #include "eNetGameObject.h"
@@ -42,6 +43,8 @@ public:
     virtual bool isInteracting(eGameObject * target);
     virtual void Render(const eCamera * cam );
     virtual void Render2D(tCoord scale) const;
+    //! custom client: the outline in world coordinates, for map drawing without GL; false if not a polygon
+    virtual bool Outline2D( std::vector< tCoord > & out ) const { return false; }
     virtual bool RendersAlpha() const;
 
     virtual tCoord findPointNear(tCoord&) = 0;
@@ -192,6 +195,7 @@ public :
     bool isInteracting(eGameObject * target);
     void Render(const eCamera * cam );
     virtual void Render2D(tCoord scale) const;
+    virtual bool Outline2D( std::vector< tCoord > & out ) const; //!< custom client: outline in world coordinates
     void addPoint( myPoint const &aPoint) { points.push_back(aPoint);};
 
     tCoord findPointNear(tCoord&);

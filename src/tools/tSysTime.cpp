@@ -110,7 +110,12 @@ DWORD GetTickCount2()
 
 
 // flag indicating whether the HPC is reliable
-static bool st_hpcReliable = false;
+// custom client: trunk had this switched off (since 2011), which made the whole game
+// clock on Windows run on GetTickCount(): it only moves in ~15.6 ms steps, which the
+// engine then smooths, so motion judders at any frame rate above 64 fps. The
+// performance counter is reliable on every Windows since Vista; the monotonic check
+// in GetTime() below still falls back to the tick count if it ever jumps back.
+static bool st_hpcReliable = true;
 
 void GetTimeInner( tTime & time )
 {
@@ -211,8 +216,79 @@ void GetTime( tTime & time )
 // static double	blocktime;
 
 static unsigned int sleep_rest=0;
+
+// custom client: Windows sleeps in 15.6 ms steps unless the program asks for a finer
+// timer (the SDL shipped with the game doesn't). Ask for 1 ms once, for the whole run.
+#include <mmsystem.h>
+static struct tTimerResolution
+{
+    bool set;
+    tTimerResolution(): set( false ) {}
+    void Ensure()
+    {
+        if( !set )
+        {
+            set = true;
+            timeBeginPeriod( 1 );
+        }
+    }
+    ~tTimerResolution(){ if( set ) timeEndPeriod( 1 ); }
+} st_timerResolution;
+
+// a high resolution waitable timer (Windows 10 1803+); NULL if not available
+static HANDLE st_PreciseTimer()
+{
+    static bool tried = false;
+    static HANDLE timer = NULL;
+    if( !tried )
+    {
+        tried = true;
+        typedef HANDLE (WINAPI *CreateTimerEx)( LPSECURITY_ATTRIBUTES, LPCWSTR, DWORD, DWORD );
+        CreateTimerEx create = (CreateTimerEx)GetProcAddress( GetModuleHandleA( "kernel32.dll" ), "CreateWaitableTimerExW" );
+        if( create )
+            timer = create( NULL, NULL, 0x00000002 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, 0x1F0003 /* TIMER_ALL_ACCESS */ );
+    }
+    return timer;
+}
+
+static double st_QPCSeconds()
+{
+    static LARGE_INTEGER frq = { { 0, 0 } };
+    if( frq.QuadPart == 0 ) QueryPerformanceFrequency( &frq );
+    LARGE_INTEGER now;
+    QueryPerformanceCounter( &now );
+    return double( now.QuadPart ) / double( frq.QuadPart );
+}
+
+void tPreciseSleep( double seconds )
+{
+    st_timerResolution.Ensure();
+    if( seconds <= 0 ) return;
+    double end = st_QPCSeconds() + seconds;
+    HANDLE timer = st_PreciseTimer();
+    // sleep most of it, then spin the last bit
+    double coarse = seconds - ( timer ? .0006 : .0018 );
+    if( coarse > 0 )
+    {
+        if( timer )
+        {
+            LARGE_INTEGER due;
+            due.QuadPart = -(LONGLONG)( coarse * 1E7 ); // relative, 100 ns units
+            if( SetWaitableTimer( timer, &due, 0, NULL, NULL, FALSE ) )
+                WaitForSingleObject( timer, INFINITE );
+            else
+                Sleep( DWORD( coarse * 1000 ) );
+        }
+        else
+            Sleep( DWORD( coarse * 1000 ) );
+    }
+    while( st_QPCSeconds() < end )
+        YieldProcessor();
+}
+
 void usleep(int x)
 {
+    st_timerResolution.Ensure();
     sleep_rest+=x;
     unsigned int r=sleep_rest/1000;
 #ifndef DEDICATED
@@ -328,6 +404,24 @@ void GetTime( tTime & time )
 bool tTimerIsAccurate()
 {
     return true; // always on unix
+}
+
+#include <time.h>
+void tPreciseSleep( double seconds )
+{
+    if( seconds <= 0 ) return;
+    struct timespec t0, now;
+    clock_gettime( CLOCK_MONOTONIC, &t0 );
+    double end = t0.tv_sec + t0.tv_nsec * 1E-9 + seconds;
+    double coarse = seconds - .0003;
+    if( coarse > 0 )
+    {
+        struct timespec ts;
+        ts.tv_sec = time_t( coarse );
+        ts.tv_nsec = long( ( coarse - ts.tv_sec ) * 1E9 );
+        nanosleep( &ts, NULL );
+    }
+    do clock_gettime( CLOCK_MONOTONIC, &now ); while( now.tv_sec + now.tv_nsec * 1E-9 < end );
 }
 #endif // windows
 

@@ -35,6 +35,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #endif
 
 #include "rSysdep.h"
+
+// custom client: called right after the main window swapped its buffers
+void (*sr_postSwapHook)() = NULL;
 #include "tInitExit.h"
 #include "tDirectories.h"
 #include "tSysTime.h"
@@ -192,6 +195,9 @@ static rGLFence & sr_GetFence()
 
 bool sr_screenshotIsPlanned=false;
 tString sr_screenshotName("screenshot");
+// custom client: called right before the main window's buffer swap
+void (*sr_preSwapHook)() = 0;
+
 static bool   s_videoout    =false;
 static int    s_videooutDest=fileno(stdout);
 
@@ -547,6 +553,7 @@ private:
 
 #ifdef DEBUG_SWAP
 #include "tRandom.h"
+
 #endif
 
 #define SWAP_TIMESCALE_LOG 8
@@ -661,11 +668,21 @@ public:
         // do the actual buffer swap.
         if( reallyDoIt )
         {
+            // custom client: last chance to draw on top of everything
+            if( sr_preSwapHook )
+            {
+                sr_preSwapHook();
+            }
+
 #if SDL_VERSION_ATLEAST(2,0,0)
             SDL_GL_SwapWindow(sr_screen);
 #else
             SDL_GL_SwapBuffers();
 #endif
+
+            // custom client: let the second-monitor window draw its frame
+            if( sr_postSwapHook )
+                sr_postSwapHook();
 
 #ifdef DEBUG_SWAP_X
             {
@@ -833,7 +850,9 @@ public:
         // delay
         if( opt == rSysDep::rSwap_Latency && delay_ > smallDelay )
         {
-            tDelay( int(delay_ * 1000 * 1000) );
+            // custom client: an accurate delay; a late wake-up here misses vsync
+            if( !tRecorder::IsPlayingBack() )
+                tPreciseSleep( delay_ );
         }
     }
 protected:
@@ -1389,7 +1408,9 @@ void sr_LimitFPS()
         const double target_now_time = last_time + SPF;
         if (now_time < target_now_time)
         {
-            SDL_Delay(round(1000 * (target_now_time - now_time)));
+            // custom client: SDL_Delay only does whole milliseconds, and on Windows a
+            // 2 ms delay used to take 15.6 ms, so frames alternated short/long.
+            tPreciseSleep(target_now_time - now_time);
             last_time = target_now_time;
         }
         else

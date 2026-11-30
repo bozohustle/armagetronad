@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
 #include "gStuff.h"
+#include "gCompanion.h"
 #include "tSysTime.h"
 #include "tDirectories.h"
 #include "tLocale.h"
@@ -54,6 +55,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "gLanguageMenu.h"
 #include "gAICharacter.h"
 #include "gCycle.h"
+#include "gKeyOverlay.h"
 //#include <unistd>
 #include <stdio.h>
 #include <stdlib.h>
@@ -489,6 +491,9 @@ static void sg_DelayedActivation()
 
 #if SDL_VERSION_ATLEAST(2,0,0)
 int filter(void*, SDL_Event *tEvent){
+    // custom client: events of the second-monitor window never reach the game
+    if ( sg_CompanionFilter( tEvent ) )
+        return 0;
 #else
 int filter(const SDL_Event *tEvent){
 #endif
@@ -537,10 +542,14 @@ int filter(const SDL_Event *tEvent){
             return false;
         }
 
+        // custom client: dragging the key overlay
+        if ( sg_KeyOverlayFilter( tEvent ) )
+            return 0;
+
         if(tEvent->type==SDL_MOUSEMOTION)
             if(tEvent->motion.x==sr_screenWidth/2 && tEvent->motion.y==sr_screenHeight/2)
                 return 0;
-        if (su_mouseGrab &&
+        if (su_mouseGrab && !sg_KeyOverlayMoving() &&
                 tEvent->type!=SDL_MOUSEBUTTONDOWN &&
                 tEvent->type!=SDL_MOUSEBUTTONUP &&
                 ((tEvent->motion.x>=sr_screenWidth-10  || tEvent->motion.x<=10) ||

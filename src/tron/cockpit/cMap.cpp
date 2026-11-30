@@ -46,6 +46,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "rViewport.h"
 #include "eGrid.h"
 #include "gCycle.h"
+#include "gCompanion.h"
 
 #endif
 
@@ -244,6 +245,7 @@ void Map::HandleEvent(bool state, int id) {
 }
 
 void Map::Render() {
+    if(sg_CompanionHidesHudMap()) return; // custom client: the map lives on the second monitor
     // I haven't checked possible initial matrix state, so init to identity and modelview
     if(stc_forbidHudMap) return; // the server doesn't want us to do that
     glMatrixMode(GL_PROJECTION);

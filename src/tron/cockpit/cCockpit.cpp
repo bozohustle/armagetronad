@@ -429,7 +429,12 @@ cCockpit* cCockpit::_instance = 0;
 void cCockpit::ProcessCockpit(void) {
     ClearWidgets();
 
-    if (!LoadWithParsing(cockpit_file)) return;
+    if (!LoadWithParsing(cockpit_file)) {
+        // custom client: a saved cockpit file that is missing or broken (for
+        // example one from an older build) must not leave you without a HUD
+        static tString const stockCockpit("Anonymous/standard-0.0.1.aacockpit.xml");
+        if (cockpit_file == stockCockpit || !LoadWithParsing(stockCockpit)) return;
+    }
     node cur = GetFileContents();
     if(!cur) {
         tERR_WARN("No Cockpit node found!");

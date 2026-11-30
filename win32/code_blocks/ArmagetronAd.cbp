@@ -599,6 +599,7 @@
 		<Unit filename="../../src/tron/gLanguageMenu.h" />
 		<Unit filename="../../src/tron/gLogo.cpp" />
 		<Unit filename="../../src/tron/gLogo.h" />
+		<Unit filename="../../src/tron/gKeyOverlay.cpp" />
 		<Unit filename="../../src/tron/gMenus.cpp" />
 		<Unit filename="../../src/tron/gMenus.h" />
 		<Unit filename="../../src/tron/gParser.cpp" />

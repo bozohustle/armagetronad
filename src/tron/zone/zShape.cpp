@@ -954,6 +954,24 @@ void zShapePolygon::Render2D(tCoord scale) const {
 #endif
 }
 
+// custom client: the same points Render2D draws, in world coordinates
+bool zShapePolygon::Outline2D( std::vector< tCoord > & out ) const
+{
+    out.clear();
+    REAL t = lasttime_ - referencetime_;
+    REAL scale = scale_.Evaluate( t );
+    if( !( scale > 0 ) || points.empty() ) return true;
+    REAL px = posx_.Evaluate( t ), py = posy_.Evaluate( t );
+    REAL a = rotation2.evaluate( lasttime_ );
+    REAL ca = cos( a ), sa = sin( a );
+    for( std::vector< myPoint >::const_iterator i = points.begin(); i != points.end(); ++i )
+    {
+        REAL x = (*i).first.Evaluate( t ) * scale, y = (*i).second.Evaluate( t ) * scale;
+        out.push_back( tCoord( px + x * ca - y * sa, py + x * sa + y * ca ) );
+    }
+    return true;
+}
+
 tCoord zShapePolygon::findPointNear(tCoord & p) {
     // FIXME: Write real sane code for a polygon
     tCoord angle = p - Position();

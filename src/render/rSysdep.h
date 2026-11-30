@@ -83,4 +83,7 @@ public:
 extern tString sr_screenshotName;
 extern int sr_maxFPS;
 
+//! custom client: called right after the main window swapped its buffers
+extern void (*sr_postSwapHook)();
+
 #endif

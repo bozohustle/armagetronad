@@ -26,6 +26,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
 #include "gMenus.h"
+#include "gCompanion.h"
+
+#include "gKeyOverlay.h"
+#include "gPerfHud.h"
 #include "ePlayer.h"
 #include "rScreen.h"
 #include "rTexture.h"
@@ -76,6 +80,44 @@ static uMenuItemSubmenu smp(&sg_screenMenu,&screen_menu_prefs,
                             "$preferences_menu_help");
 static uMenuItemFunction smm(&sg_screenMenu,"$screen_mode_menu",
                              "$screen_mode_menu_help", sg_ScreenModeMenu );
+
+// custom client: second-monitor window settings
+static uMenu sg_companionMenu("$companion_menu");
+static uMenuItemSubmenu sg_companionMenuItem(&sg_screenMenu,&sg_companionMenu,
+                                             "$companion_menu_help");
+static uMenuItemInt sg_companionFpsItem(&sg_companionMenu,"$companion_fps_text","$companion_fps_help",
+                                        sg_companionFps, 10, 240, 10);
+static uMenuItemInt sg_companionDisplayItem(&sg_companionMenu,"$companion_display_text","$companion_display_help",
+                                            sg_companionDisplay, -1, 7, 1);
+static uMenuItemToggle sg_companionWindowedItem(&sg_companionMenu,"$companion_windowed_text","$companion_windowed_help",
+                                                sg_companionWindowed);
+static uMenuItemToggle sg_companionMouseItem(&sg_companionMenu,"$companion_free_mouse_text","$companion_free_mouse_help",
+                                             sg_companionFreeMouse);
+static uMenuItemToggle sg_companionMapOnlyItem(&sg_companionMenu,"$companion_map_only_text","$companion_map_only_help",
+                                               sg_companionMapOnly);
+static uMenuItemToggle sg_companionRoundItem(&sg_companionMenu,"$companion_round_reset_text","$companion_round_reset_help",
+                                             sg_companionRoundReset);
+static uMenuItemToggle sg_companionHudItem(&sg_companionMenu,"$companion_hide_hud_text","$companion_hide_hud_help",
+                                           sg_companionHideHudMap);
+extern bool sg_companionThreaded;
+static uMenuItemToggle sg_companionThreadedItem(&sg_companionMenu,"$companion_threaded_text","$companion_threaded_help",
+                                                sg_companionThreaded);
+static uMenuItemToggle sg_companionEnabledItem(&sg_companionMenu,"$companion_enabled_text","$companion_enabled_help",
+                                               sg_companionEnabled);
+
+// custom client: frame time graph
+static uMenuItemToggle sg_perfHudItem(&sg_screenMenu,"$perf_hud_text","$perf_hud_help", sg_perfHudEnabled);
+
+// custom client: key overlay settings (items listed bottom to top)
+static uMenu sg_keyOverlayMenu("$key_overlay_menu");
+static uMenuItemSubmenu sg_keyOverlayMenuItem(&sg_screenMenu,&sg_keyOverlayMenu,
+                                              "$key_overlay_menu_help");
+static uMenuItemFunction sg_keyOverlayMoveItem(&sg_keyOverlayMenu,"$key_overlay_move_text",
+                                               "$key_overlay_move_help", &sg_KeyOverlayStartMove );
+static uMenuItemReal sg_keyOverlaySizeItem(&sg_keyOverlayMenu,"$key_overlay_size_text","$key_overlay_size_help",
+                                           sg_keyOverlaySize, .5, 3, .1);
+static uMenuItemToggle sg_keyOverlayEnabledItem(&sg_keyOverlayMenu,"$key_overlay_enabled_text","$key_overlay_enabled_help",
+                                                sg_keyOverlayEnabled);
 
 static tConfItemLine c_ext("GL_EXTENSIONS",gl_extensions);
 static tConfItemLine c_ver("GL_VERSION",gl_version);
