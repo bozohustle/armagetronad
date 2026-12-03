@@ -94,6 +94,10 @@ static tConfigMigration migrate([](tString const &savedInVersion){
 });
 }
 
+// custom client: broadcast clean feed hides chat/console lines and center messages
+bool sr_hideConsoleText = false;
+bool sr_hideCenterMessages = false;
+
 void rConsole::Render(){
     if( sr_alreadyDisplayed )
     {
@@ -154,7 +158,7 @@ void rConsole::Render(){
     if (sr_screen){
         Time=tSysTimeFloat();
 
-        if (Time-center_fadetime<2){
+        if (Time-center_fadetime<2 && !sr_hideCenterMessages){
             REAL alpha=center_fadetime-Time+1;
             if (alpha>1) alpha=1;
             if (alpha<0) alpha=0;
@@ -186,7 +190,7 @@ void rConsole::Render(){
             sr_ResetRenderState(true);
         }
 
-        if (sr_textOut || rForceTextCallback::ForceText()){
+        if ((sr_textOut && !sr_hideConsoleText) || rForceTextCallback::ForceText()){
             if (lastCustomTimeout<Time-5 &&
                     lastTimeout+timeout<Time && currentTop<currentIn){
                 currentTop++;

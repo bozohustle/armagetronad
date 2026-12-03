@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
 #include "eEventNotification.h"
+#include "gBroadcast.h"
 #include "gCycle.h"
 #include "nConfig.h"
 #include "rModel.h"
@@ -4835,6 +4836,10 @@ static tSettingItem< bool > sg_displayColoredNameOverCyclesCfg( "DISPLAY_COLORED
 
 void gCycle::RenderName( const eCamera* cam ) {
     if ( !this->Player() )
+        return;
+
+    // custom client: broadcast name tag toggle
+    if ( !sg_BroadcastShowNames() )
         return;
 
     float modelviewMatrix[16], projectionMatrix[16];

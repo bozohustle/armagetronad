@@ -8,6 +8,7 @@ nobase_config_DATA=default.cfg master.srv settings.cfg\
 	subcultures.srv\
 	settings_visual.cfg\
 	uphillbothways.cfg\
+	broadcast_keys.cfg\
 	serverconfigcache.cfg\
     settings_authentication.cfg\
 	sdl1/default.cfg\

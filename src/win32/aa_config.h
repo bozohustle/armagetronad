@@ -14,8 +14,12 @@
 
 // defines for data directories in Windows
 #ifndef DEBUG
-#define USER_DATA_DIR  "${APPDATA}/Armagetron"
-#define SCREENSHOT_DIR "${MYPICTURES}/Armagetron"
+// custom client: the broadcast build keeps its own settings folder, so observer
+// key binds and broadcast settings never touch the settings of the playing client
+#define USER_DATA_DIR  "${APPDATA}/Armagetron Broadcast"
+#define SCREENSHOT_DIR "${MYPICTURES}/Armagetron Broadcast"
+#undef LEGACY_USER_DATA_DIR
+#define LEGACY_USER_DATA_DIR "${APPDATA}/Armagetron Broadcast"
 #else
 #define USER_DATA_DIR  "."
 #endif

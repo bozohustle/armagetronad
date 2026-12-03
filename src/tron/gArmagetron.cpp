@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
 #include "gStuff.h"
+#include "gBroadcast.h"
 #include "gCompanion.h"
 #include "tSysTime.h"
 #include "tDirectories.h"
@@ -300,6 +301,12 @@ void sg_StartupPlayerMenu()
             tConfItemBase::ReadFile( s );
         }
     }
+
+#ifndef DEDICATED
+    // custom client: a fresh profile gets the broadcast key layout on top
+    if ( st_FirstUse )
+        sg_BroadcastFirstRunKeys();
+#endif
 }
 
 #ifndef DEDICATED
@@ -544,6 +551,10 @@ int filter(const SDL_Event *tEvent){
 
         // custom client: dragging the key overlay
         if ( sg_KeyOverlayFilter( tEvent ) )
+            return 0;
+
+        // custom client: broadcast free camera mouse look
+        if ( sg_BroadcastFilter( tEvent ) )
             return 0;
 
         if(tEvent->type==SDL_MOUSEMOTION)

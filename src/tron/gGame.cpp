@@ -32,6 +32,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "eTeam.h"
 #include "tSysTime.h"
 #include "gKeyOverlay.h"
+#include "gBroadcast.h"
 #include "gPerfHud.h"
 #include "gGame.h"
 #include "gCompanion.h"
@@ -864,6 +865,7 @@ void exit_game_objects(eGrid *grid){
 
 #ifndef DEDICATED
 	cCockpit::AfterRoundProcess();
+    sg_BroadcastEndRound(); // custom client: picture-in-picture camera goes with the round
 #endif
 
     int i;
@@ -1334,6 +1336,7 @@ void init_game_camera(eGrid *grid){
         }
     cCockpit::BeforeRoundProcess();
     sg_CompanionNewRound(); // custom client: second-monitor map back to the whole arena
+    sg_BroadcastNewRound(); // custom client: broadcast cameras start fresh
 #else
     se_ResetGameTimer( -PREPARE_TIME - sg_extraRoundTime );
     se_PauseGameTimer(false, eTIMER_PAUSE_GAME);
@@ -1408,6 +1411,9 @@ void RenderAllViewports(eGrid *grid){
         glEnable( GL_FOG );
         */
 
+        // custom client: broadcast cameras set the observer camera's pose for this frame
+        sg_BroadcastPreRender( grid );
+
         const tList<eCamera>& cameras = grid->Cameras();
         for (int i=cameras.Len()-1;i>=0;i--){
 	    	if (!cameras(i)->RenderInCockpit()) {
@@ -1423,6 +1429,9 @@ void RenderAllViewports(eGrid *grid){
 
         }
 
+        // custom client: picture-in-picture view
+        sg_BroadcastRenderPiP( grid );
+
         // glDisable( GL_FOG );
     }
 
@@ -1433,11 +1442,16 @@ void RenderAllViewports(eGrid *grid){
         sr_con.Render();
     }
 
-    // custom client: key overlay on top of the HUD
-    sg_KeyOverlayRender( false );
+    // custom client: key overlay on top of the HUD (hidden in the broadcast clean feed)
+    if( !sg_BroadcastHideGameHud() )
+        sg_KeyOverlayRender( false );
 
     // custom client: frame time graph
-    sg_PerfHudRender();
+    if( !sg_BroadcastHideGameHud() )
+        sg_PerfHudRender();
+
+    // custom client: broadcast graphics and operator HUD
+    sg_BroadcastRender();
 
 #ifdef POWERPAK_DEB
     if (pp_out){

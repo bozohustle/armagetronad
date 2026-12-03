@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Retrocycles producer dashboard</title>
+<!--
+  Producer / caster dashboard for a second screen or another PC (set BROADCAST_HTTP_LAN 1 for other PCs):
+  http://127.0.0.1:8642/dashboard
+  Live roster with slot numbers, speeds, pings, the current shot, and the event log with markers.
+-->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #07090c; color: #e8eef7; font: 15px/1.4 "Segoe UI", Arial, sans-serif; }
+  header { display: flex; gap: 24px; align-items: baseline; padding: 14px 20px; border-bottom: 1px solid #1c2230; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; color: #40dcff; letter-spacing: .06em; }
+  .pill { background: #121722; padding: 3px 10px; border-radius: 4px; }
+  main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; padding: 16px 20px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; color: #8b98ab; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; padding: 6px; border-bottom: 1px solid #1c2230; }
+  td { padding: 6px; border-bottom: 1px solid #121722; font-variant-numeric: tabular-nums; }
+  tr.watch td { background: #10202a; }
+  tr.dead td { opacity: .45; }
+  .sw { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: middle; }
+  .log div { padding: 5px 0; border-bottom: 1px solid #121722; }
+  .log .t { color: #8b98ab; margin-right: 8px; font-variant-numeric: tabular-nums; }
+  .log .marker { color: #ffd25a; }
+  .log .round_end, .log .round_start { color: #40dcff; }
+  h2 { font-size: 13px; color: #8b98ab; text-transform: uppercase; letter-spacing: .1em; margin: 0 0 8px; }
+  .off { color: #ff4c42; }
+</style>
+</head>
+<body>
+<header><h1>RETROCYCLES BROADCAST</h1><span id="hdr" class="pill">connecting...</span></header>
+<main>
+  <section><h2>Players</h2><table><thead><tr><th>Slot</th><th>Player</th><th>Team</th><th>Score</th><th>Speed</th><th>Ping</th></tr></thead><tbody id="rows"></tbody></table></section>
+  <section><h2>Events</h2><div class="log" id="log"></div></section>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function tick() {
+  try {
+    const [s, ev] = await Promise.all([fetch('/state.json').then(r => r.json()), fetch('/events.json').then(r => r.json())]);
+    const cam = s.camera || {};
+    document.getElementById('hdr').innerHTML =
+      `${esc(s.title)} &middot; round ${s.round} &middot; ${s.gameTime < 0 ? 'get ready' : s.clock} &middot; ${s.alive} alive &middot; ` +
+      `shot <b>${esc(cam.shot)}</b> on <b>${esc(cam.target ?? '-')}</b> &middot; director ${cam.auto ? 'AUTO' : 'manual'}`;
+    document.getElementById('rows').innerHTML = s.players.map(p =>
+      `<tr class="${p.watched ? 'watch' : ''} ${p.alive ? '' : 'dead'}"><td>${p.slot}</td>
+       <td><span class="sw" style="background:${p.color}"></span>${esc(p.name)}${p.human ? '' : ' (bot)'}</td>
+       <td>${esc(p.team)}</td><td>${p.score}</td><td>${p.alive ? Math.round(p.speed) : '-'}</td><td>${p.ping}</td></tr>`).join('');
+    document.getElementById('log').innerHTML = [...ev.events].reverse().map(e => {
+      const t = new Date(e.unixMs).toLocaleTimeString();
+      return `<div class="${e.type}"><span class="t">${t}</span>${esc(e.text)}</div>`;
+    }).join('');
+  } catch (e) {
+    document.getElementById('hdr').innerHTML = '<span class="off">no data: is the game running with the data feed on?</span>';
+  }
+}
+setInterval(tick, 500); tick();
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Retrocycles broadcast overlay</title>
+<!--
+  Browser-source overlay for OBS / vMix / Streamlabs, fed live by the broadcast client.
+  Add as a Browser Source: http://127.0.0.1:8642/overlay   size 1920x1080, transparent.
+  Turn the in-game graphics off (F5) when you use this page, so they don't show twice.
+
+  URL options (combine with &):
+    ?scorebug=0  ?killfeed=0  ?lower=0  ?roster=1  ?title=My%20Cup
+    ?accent=40dcff   (hex colour without #)
+  Edit this file freely: it is served from the broadcast/ folder next to the game.
+-->
+<style>
+  :root { --accent: #40dcff; --panel: rgba(9,11,15,.88); --panel2: rgba(18,21,27,.94); --text: #f2f6ff; --dim: #9aa8bb; }
+  html, body { margin: 0; background: transparent; overflow: hidden; width: 1920px; height: 1080px;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--text); }
+  .bug { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); display: flex; height: 50px; }
+  .team { display: flex; align-items: stretch; background: var(--panel); width: 320px; }
+  .team .bar { width: 8px; }
+  .team .name { flex: 1; padding: 6px 14px 0; font-weight: 700; font-size: 20px; letter-spacing: .04em; text-transform: uppercase;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .team .pips { display: flex; gap: 4px; margin-top: 6px; }
+  .team .pip { width: 11px; height: 6px; background: rgba(154,168,187,.3); }
+  .team .score { width: 66px; display: grid; place-items: center; font-size: 30px; font-weight: 800; }
+  .team.right { flex-direction: row-reverse; text-align: right; }
+  .team.right .pips { justify-content: flex-end; }
+  .center { width: 160px; background: var(--panel2); text-align: center; border-bottom: 3px solid var(--accent); box-sizing: border-box; }
+  .center .title { font-size: 12px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; padding-top: 5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 6px; padding-right: 6px; }
+  .center .clock { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .leaders { display: flex; background: var(--panel); padding: 0 8px; width: 340px; }
+  .leader { flex: 1; display: flex; gap: 8px; align-items: center; }
+  .leader .sw { width: 4px; height: 30px; }
+  .leader .n { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72px; }
+  .leader .s { font-size: 16px; font-weight: 700; }
+  .alive { background: var(--panel); width: 170px; display: flex; justify-content: space-between; align-items: center; padding: 0 16px; box-sizing: border-box; }
+  .alive b { font-size: 30px; }
+  .alive span { color: var(--dim); font-size: 14px; letter-spacing: .1em; }
+  .feed { position: absolute; top: 24px; right: 30px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .kill { background: var(--panel); height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 17px; font-weight: 600;
+    animation: in .25s ease-out; border-left: 3px solid transparent; }
+  .kill .x { color: #ff4c42; font-weight: 900; }
+  .lower { position: absolute; left: 96px; bottom: 64px; height: 78px; display: flex; background: var(--panel2); min-width: 400px;
+    transition: opacity .35s, transform .35s; }
+  .lower.hide { opacity: 0; transform: translateX(-40px); }
+  .lower .bar { width: 10px; }
+  .lower .body { padding: 6px 24px 0; flex: 1; }
+  .lower .nm { font-size: 32px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+  .lower .sub { font-size: 16px; letter-spacing: .08em; text-transform: uppercase; margin-top: 2px; }
+  .lower .slot { width: 66px; background: var(--panel); display: grid; place-items: center; font-size: 30px; color: var(--dim); }
+  .roster { position: absolute; left: 24px; top: 300px; width: 260px; }
+  .roster .th { background: var(--panel2); display: flex; justify-content: space-between; padding: 5px 10px; font-weight: 700;
+    text-transform: uppercase; font-size: 14px; margin-top: 6px; border-left: 5px solid; }
+  .roster .row { background: var(--panel); display: flex; gap: 8px; align-items: center; padding: 4px 10px; font-size: 15px; }
+  .roster .row.watch { background: rgba(26,41,51,.92); box-shadow: inset 3px 0 0 var(--accent); }
+  .roster .dot { width: 8px; height: 8px; }
+  .roster .sl { color: var(--dim); width: 14px; text-align: center; }
+  .roster .pn { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .roster .dead { opacity: .45; }
+  .offline { position: absolute; top: 4px; left: 4px; font-size: 12px; color: #ff4c42; background: rgba(0,0,0,.6); padding: 2px 6px; display: none; }
+  @keyframes in { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div class="bug" id="bug"></div>
+<div class="feed" id="feed"></div>
+<div class="lower hide" id="lower"><div class="bar" id="lbar"></div><div class="body"><div class="nm" id="lname"></div><div class="sub" id="lsub"></div></div><div class="slot" id="lslot"></div></div>
+<div class="roster" id="roster"></div>
+<div class="offline" id="offline">no data from the game</div>
+<script>
+const q = new URLSearchParams(location.search);
+const on = (k, d) => (q.get(k) ?? (d ? '1' : '0')) !== '0';
+if (q.get('accent')) document.documentElement.style.setProperty('--accent', '#' + q.get('accent'));
+const show = { bug: on('scorebug', 1), feed: on('killfeed', 1), lower: on('lower', 1), roster: on('roster', 0) };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let lastTarget = null, lowerTimer = null;
+
+function renderBug(s) {
+  const el = document.getElementById('bug');
+  if (!show.bug) { el.innerHTML = ''; return; }
+  const title = q.get('title') || s.title;
+  const clock = s.gameTime < 0 ? 'GET READY' : s.clock;
+  const center = `<div class="center"><div class="title">${esc(title)}</div><div class="clock">${esc(clock)}</div></div>`;
+  const teams = (s.teams || []).filter(t => t.players > 0);
+  if (s.mode === 'team' && teams.length >= 2) {
+    const side = (t, right) => `<div class="team ${right ? 'right' : ''}"><div class="bar" style="background:${t.color}"></div>
+      <div class="name">${esc(t.name)}<div class="pips">${Array.from({ length: t.players }, (_, i) =>
+        `<div class="pip" style="${i < t.alive ? 'background:' + t.color : ''}"></div>`).join('')}</div></div>
+      <div class="score" style="background:linear-gradient(90deg, ${t.color}40, ${t.color}90)">${t.score}</div></div>`;
+    el.innerHTML = side(teams[0], false) + center + side(teams[1], true);
+  } else {
+    const lead = [...(s.players || [])].sort((a, b) => b.score - a.score).slice(0, 3);
+    el.innerHTML = `<div class="alive"><span>ALIVE</span><b>${s.alive}</b></div>` + center +
+      `<div class="leaders">${lead.map(p => `<div class="leader"><div class="sw" style="background:${p.color}"></div>
+        <div><div class="n">${esc(p.name)}</div><div class="s" style="color:${p.color}">${p.score}</div></div></div>`).join('')}</div>`;
+  }
+}
+
+function renderLower(s) {
+  const el = document.getElementById('lower');
+  if (!show.lower || !s.camera || !s.camera.active || !s.camera.target) { el.classList.add('hide'); return; }
+  const p = (s.players || []).find(p => p.watched);
+  if (!p) return;
+  if (s.camera.target !== lastTarget) {
+    lastTarget = s.camera.target;
+    el.classList.remove('hide');
+    clearTimeout(lowerTimer);
+    lowerTimer = setTimeout(() => el.classList.add('hide'), 5500);
+  }
+  const col = s.mode === 'team' ? p.teamColor : p.color;
+  document.getElementById('lbar').style.background = col;
+  document.getElementById('lname').textContent = p.name;
+  const sub = document.getElementById('lsub');
+  sub.textContent = (s.mode === 'team' ? p.team + '   ' : '') + 'SCORE ' + p.score + (p.alive ? '   SPEED ' + Math.round(p.speed) : '   DEREZZED');
+  sub.style.color = col;
+  document.getElementById('lslot').textContent = p.slot;
+}
+
+function renderRoster(s) {
+  const el = document.getElementById('roster');
+  if (!show.roster) { el.innerHTML = ''; return; }
+  let html = '', lastTeam = null;
+  for (const p of s.players || []) {
+    if (s.mode === 'team' && p.team !== lastTeam) {
+      lastTeam = p.team;
+      const t = (s.teams || []).find(t => t.name === p.team) || { score: '' };
+      html += `<div class="th" style="border-color:${p.teamColor}"><span>${esc(p.team)}</span><span>${t.score}</span></div>`;
+    }
+    html += `<div class="row ${p.watched ? 'watch' : ''} ${p.alive ? '' : 'dead'}"><span class="sl">${p.slot % 10}</span>
+      <span class="dot" style="background:${p.color}"></span><span class="pn">${esc(p.name)}</span><span>${p.score}</span></div>`;
+  }
+  el.innerHTML = html;
+}
+
+function renderFeed(ev) {
+  const el = document.getElementById('feed');
+  if (!show.feed) { el.innerHTML = ''; return; }
+  const kills = (ev.events || []).filter(e => (e.type === 'kill' || e.type === 'death') && (Date.now() - e.unixMs) / 1000 < 8).slice(-6).reverse();
+  el.innerHTML = kills.map(e => `<div class="kill" style="border-left-color:${e.type === 'kill' ? e.killerColor : 'transparent'}">
+    ${e.type === 'kill' ? `<span style="color:${e.killerColor}">${esc(e.killer)}</span>` : ''}<span class="x">&#x2715;</span>
+    <span style="color:${e.victimColor};opacity:.85">${esc(e.victim)}</span></div>`).join('');
+}
+
+async function tick() {
+  try {
+    const [s, ev] = await Promise.all([fetch('/state.json').then(r => r.json()), fetch('/events.json').then(r => r.json())]);
+    document.getElementById('offline').style.display = 'none';
+    renderBug(s); renderLower(s); renderRoster(s); renderFeed(ev);
+  } catch (e) {
+    document.getElementById('offline').style.display = 'block';
+  }
+}
+setInterval(tick, 250);
+tick();
+</script>
+</body>
+</html>

@@ -1656,13 +1656,22 @@ void eCamera::Render(){
     */
 
     // CHECK: is this still what you intend it to be?
-    if (!se_ClampCamera(mode))
+    if (!se_ClampCamera(mode) && !broadcastControlled_)
         Bound(0, pos);
 
     // Bound( dt );
 
-    if (z>400) z=300;
-    if (z<0) z=0;
+    if ( broadcastControlled_ )
+    {
+        // custom client: broadcast cameras may fly high above big arenas
+        if (z>5000) z=5000;
+        if (z<.05) z=.05;
+    }
+    else
+    {
+        if (z>400) z=300;
+        if (z<0) z=0;
+    }
 
     if (rise<-100) rise=-100;
     if (rise>100) rise=100;

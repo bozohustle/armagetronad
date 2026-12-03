@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
 #include "gLogo.h"
+#include "gBroadcast.h"
 
 #include "gStuff.h"
 #include "rTexture.h"
@@ -84,6 +85,10 @@ void gLogo::Display()
 {
 #ifndef DEDICATED
     if (!sr_glOut)
+        return;
+
+    // custom client: no logo in the broadcast clean feed
+    if ( sg_BroadcastHideGameHud() )
         return;
 
     if (sg_MoviePack() && !sg_LogoMPTitle)

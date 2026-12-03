@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Retrocycles tactical map</title>
+<!--
+  Live tactical map as a Browser Source (square, transparent), e.g. 420x420:
+  http://127.0.0.1:8642/minimap        options: ?trail=0  ?names=0  ?bg=0
+  Shows each cycle's position and recent path (no walls; the game does not export them).
+-->
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; height: 100%; }
+  canvas { width: 100vw; height: 100vh; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const q = new URLSearchParams(location.search);
+const opt = k => q.get(k) !== '0';
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const trails = new Map();
+let state = null, round = -1;
+
+function resize() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; }
+addEventListener('resize', resize); resize();
+
+async function poll() {
+  try {
+    const s = await (await fetch('/state.json')).json();
+    if (s.round !== round) { round = s.round; trails.clear(); }
+    for (const p of s.players) {
+      if (!p.alive) continue;
+      const t = trails.get(p.name) || [];
+      const last = t[t.length - 1];
+      if (!last || Math.hypot(last[0] - p.x, last[1] - p.y) > 1.5) t.push([p.x, p.y]);
+      if (t.length > 400) t.shift();
+      trails.set(p.name, t);
+    }
+    state = s;
+  } catch (e) { state = null; }
+}
+setInterval(poll, 100);
+
+function draw() {
+  requestAnimationFrame(draw);
+  const W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  if (!state || !state.arena) return;
+  const a = state.arena, pad = 0.06 * Math.min(W, H);
+  const span = Math.max(a.maxX - a.minX, a.maxY - a.minY);
+  const sc = (Math.min(W, H) - 2 * pad) / span;
+  const cx = (a.minX + a.maxX) / 2, cy = (a.minY + a.maxY) / 2;
+  const X = x => W / 2 + (x - cx) * sc, Y = y => H / 2 - (y - cy) * sc;
+  if (opt('bg')) {
+    g.fillStyle = 'rgba(9,11,15,.82)';
+    g.fillRect(X(a.minX) - pad / 2, Y(a.maxY) - pad / 2, (a.maxX - a.minX) * sc + pad, (a.maxY - a.minY) * sc + pad);
+  }
+  g.strokeStyle = 'rgba(64,220,255,.7)'; g.lineWidth = 2 * devicePixelRatio;
+  g.strokeRect(X(a.minX), Y(a.maxY), (a.maxX - a.minX) * sc, (a.maxY - a.minY) * sc);
+  for (const p of state.players) {
+    const t = trails.get(p.name);
+    if (opt('trail') && t && t.length > 1) {
+      g.strokeStyle = p.color + (p.alive ? 'cc' : '44'); g.lineWidth = 2 * devicePixelRatio;
+      g.beginPath(); g.moveTo(X(t[0][0]), Y(t[0][1]));
+      for (const pt of t) g.lineTo(X(pt[0]), Y(pt[1]));
+      if (p.alive) g.lineTo(X(p.x), Y(p.y));
+      g.stroke();
+    }
+    if (!p.alive) continue;
+    const r = (p.watched ? 7 : 5) * devicePixelRatio;
+    g.fillStyle = p.color; g.beginPath(); g.arc(X(p.x), Y(p.y), r, 0, 7); g.fill();
+    if (p.watched) { g.strokeStyle = '#fff'; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); g.arc(X(p.x), Y(p.y), r + 4 * devicePixelRatio, 0, 7); g.stroke(); }
+    if (opt('names')) {
+      g.font = `${12 * devicePixelRatio}px Segoe UI, Arial, sans-serif`; g.fillStyle = '#f2f6ff';
+      g.fillText(p.name, X(p.x) + r + 4 * devicePixelRatio, Y(p.y) - r);
+    }
+  }
+}
+draw();
+</script>
+</body>
+</html>

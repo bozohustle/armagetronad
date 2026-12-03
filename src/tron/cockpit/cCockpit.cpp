@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
 #include "cockpit/cCockpit.h"
+#include "gBroadcast.h"
 #include "tValue.h"
 #include "values/vParser.h"
 #include "cockpit/cGauges.h"
@@ -804,6 +805,10 @@ void cCockpit::AfterRoundProcess() {
 
 static void display_cockpit_lucifer() {
     static cCockpit static_cockpit(cCockpit::VIEWPORT_TOP);
+
+    // custom client: the broadcast clean feed hides the whole cockpit (HUD, gauges, minimap)
+    if ( sg_BroadcastHideGameHud() )
+        return;
 
     sr_ResetRenderState(true);
 
