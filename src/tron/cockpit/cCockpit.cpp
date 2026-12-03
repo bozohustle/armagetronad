@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
 #include "cockpit/cCockpit.h"
+#include "gBroadcast.h"
 #include "tValue.h"
 #include "values/vParser.h"
 #include "cockpit/cGauges.h"
@@ -429,7 +430,12 @@ cCockpit* cCockpit::_instance = 0;
 void cCockpit::ProcessCockpit(void) {
     ClearWidgets();
 
-    if (!LoadWithParsing(cockpit_file)) return;
+    if (!LoadWithParsing(cockpit_file)) {
+        // custom client: a saved cockpit file that is missing or broken (for
+        // example one from an older build) must not leave you without a HUD
+        static tString const stockCockpit("Anonymous/standard-0.0.1.aacockpit.xml");
+        if (cockpit_file == stockCockpit || !LoadWithParsing(stockCockpit)) return;
+    }
     node cur = GetFileContents();
     if(!cur) {
         tERR_WARN("No Cockpit node found!");
@@ -446,6 +452,26 @@ void cCockpit::ProcessCockpit(void) {
         tERR_WARN("Found a node of type '" + cur.GetName() + "' where type 'Cockpit' was expected");
         return;
     }
+}
+
+// custom client (broadcast): the wall-clock time, frame rate, running time and
+// music widgets are operator clutter on a broadcast; they never show.
+static bool sg_IsClockOrFpsWidget(tXmlParser::node n, int depth = 0) {
+    if (!n || depth > 12) return false;
+    static char const * const props[] = { "source", "value", "usetemplate", "lvalue", "rvalue" };
+    for (char const * p: props) {
+        if (!n.HasProp(p)) continue;
+        tString v = n.GetProp(p);
+        if (v == "current_framerate" || v == "time_since_start" || v == "current_seconds" ||
+            v == "current_minutes" || v == "current_hours" || v == "current_hours12h" ||
+            v == "current_song" || v == "Time/Fps/Timestamp" || v == "Clock")
+            return true;
+    }
+    for (tXmlParser::node c = n.GetFirstChild(); c; ++c) {
+        if (c.IsOfType("text") || c.IsOfType("comment")) continue;
+        if (sg_IsClockOrFpsWidget(c, depth + 1)) return true;
+    }
+    return false;
 }
 
 void cCockpit::ProcessWidgets(node cur) {
@@ -473,6 +499,7 @@ void cCockpit::ProcessWidgets(node cur) {
             }
             break;
         }
+        if (sg_IsClockOrFpsWidget(cur)) continue;
         cWidget::Base_ptr widget_ptr = ProcessWidgetType(cur);
         if(!widget_ptr) {
             tERR_WARN("Unknown Widget type '" + cur.GetName() + "'");
@@ -799,6 +826,10 @@ void cCockpit::AfterRoundProcess() {
 
 static void display_cockpit_lucifer() {
     static cCockpit static_cockpit(cCockpit::VIEWPORT_TOP);
+
+    // custom client: the broadcast clean feed hides the whole cockpit (HUD, gauges, minimap)
+    if ( sg_BroadcastHideGameHud() )
+        return;
 
     sr_ResetRenderState(true);
 

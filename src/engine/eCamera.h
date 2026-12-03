@@ -119,6 +119,8 @@ protected:
     bool renderInCockpit_;	// flag indicating whether the camera is rendered in the cockpit (to disable main rendering)
     bool mirrorView_;		// flag indicating whether the rendering should be done as in a mirror
 
+    bool broadcastControlled_ = false; // custom client: the broadcast director set this frame's pose
+
     static bool InterestingToWatch(eGameObject const * g);
 
     //! returns the next view direction if a glance towards targetDir is requested
@@ -155,6 +157,13 @@ public:
     void SetRenderInCockpit( bool f ){ renderInCockpit_ = f; }
 
     bool MirrorView() const { return mirrorView_;  }
+
+    //! custom client: while set, the pose comes from the broadcast director, so Render()
+    //! neither pulls the camera back inside the arena nor clamps its height to 400
+    bool BroadcastControlled() const { return broadcastControlled_; }
+    void SetBroadcastControlled( bool f ){ broadcastControlled_ = f; }
+    void SetCameraTop( eCoord const & t ){ top = t; }
+    eCamMode GetCamModeConst() const { return mode; }
     void SetMirrorView( bool f ){ mirrorView_ = f; }
 
     REAL CameraFOV  () const {return fov;}

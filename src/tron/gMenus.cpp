@@ -77,6 +77,39 @@ static uMenuItemSubmenu smp(&sg_screenMenu,&screen_menu_prefs,
 static uMenuItemFunction smm(&sg_screenMenu,"$screen_mode_menu",
                              "$screen_mode_menu_help", sg_ScreenModeMenu );
 
+// custom client: broadcast / observer settings (items listed bottom to top)
+extern bool sg_bcCameras, sg_bcAuto, sg_bcClean, sg_bcGraphics, sg_bcScoreBug, sg_bcKillFeed,
+    sg_bcRoster, sg_bcNames, sg_bcSafeArea, sg_bcCutOnSwitch, sg_bcTextFiles;
+extern float sg_bcFov, sg_bcTransitionTime;
+extern int sg_bcHttpPort;
+static uMenu sg_bcMenu("$broadcast_menu");
+static uMenuItemSubmenu sg_bcMenuItem(&sg_screenMenu,&sg_bcMenu,"$broadcast_menu_help");
+extern bool sg_bcGauge, sg_bcFortress, sg_bcMultiview, sg_bcMvWindowed;
+extern float sg_bcMvFps;
+extern int sg_bcMvDisplay;
+void sg_BroadcastStartLayoutEditor();
+static uMenuItemInt  sg_bcM14(&sg_bcMenu,"$broadcast_http_port_text","$broadcast_http_port_help",sg_bcHttpPort,0,65535,1);
+static uMenuItemToggle sg_bcM21(&sg_bcMenu,"$broadcast_multiview_windowed_text","$broadcast_multiview_windowed_help",sg_bcMvWindowed);
+static uMenuItemInt  sg_bcM20(&sg_bcMenu,"$broadcast_multiview_display_text","$broadcast_multiview_display_help",sg_bcMvDisplay,-1,7,1);
+static uMenuItemReal sg_bcM19(&sg_bcMenu,"$broadcast_multiview_fps_text","$broadcast_multiview_fps_help",sg_bcMvFps,5,60,5);
+static uMenuItemToggle sg_bcM18(&sg_bcMenu,"$broadcast_multiview_text","$broadcast_multiview_help",sg_bcMultiview);
+static uMenuItemToggle sg_bcM17(&sg_bcMenu,"$broadcast_fortress_text","$broadcast_fortress_help",sg_bcFortress);
+static uMenuItemToggle sg_bcM16(&sg_bcMenu,"$broadcast_gauge_text","$broadcast_gauge_help",sg_bcGauge);
+static uMenuItemFunction sg_bcM15(&sg_bcMenu,"$broadcast_layout_text","$broadcast_layout_help",&sg_BroadcastStartLayoutEditor);
+static uMenuItemToggle sg_bcM13(&sg_bcMenu,"$broadcast_text_files_text","$broadcast_text_files_help",sg_bcTextFiles);
+static uMenuItemToggle sg_bcM12(&sg_bcMenu,"$broadcast_safe_area_text","$broadcast_safe_area_help",sg_bcSafeArea);
+static uMenuItemReal sg_bcM11(&sg_bcMenu,"$broadcast_fov_text","$broadcast_fov_help",sg_bcFov,30,120,5);
+static uMenuItemReal sg_bcM10(&sg_bcMenu,"$broadcast_transition_time_text","$broadcast_transition_time_help",sg_bcTransitionTime,.1,3,.1);
+static uMenuItemToggle sg_bcM09(&sg_bcMenu,"$broadcast_cut_on_switch_text","$broadcast_cut_on_switch_help",sg_bcCutOnSwitch);
+static uMenuItemToggle sg_bcM08(&sg_bcMenu,"$broadcast_names_text","$broadcast_names_help",sg_bcNames);
+static uMenuItemToggle sg_bcM07(&sg_bcMenu,"$broadcast_roster_text","$broadcast_roster_help",sg_bcRoster);
+static uMenuItemToggle sg_bcM06(&sg_bcMenu,"$broadcast_kill_feed_text","$broadcast_kill_feed_help",sg_bcKillFeed);
+static uMenuItemToggle sg_bcM05(&sg_bcMenu,"$broadcast_score_bug_text","$broadcast_score_bug_help",sg_bcScoreBug);
+static uMenuItemToggle sg_bcM04(&sg_bcMenu,"$broadcast_graphics_text","$broadcast_graphics_help",sg_bcGraphics);
+static uMenuItemToggle sg_bcM03(&sg_bcMenu,"$broadcast_clean_text","$broadcast_clean_help",sg_bcClean);
+static uMenuItemToggle sg_bcM02(&sg_bcMenu,"$broadcast_auto_text","$broadcast_auto_help",sg_bcAuto);
+static uMenuItemToggle sg_bcM01(&sg_bcMenu,"$broadcast_cameras_text","$broadcast_cameras_help",sg_bcCameras);
+
 static tConfItemLine c_ext("GL_EXTENSIONS",gl_extensions);
 static tConfItemLine c_ver("GL_VERSION",gl_version);
 static tConfItemLine c_rEnd("GL_RENDERER",gl_renderer);

@@ -26,6 +26,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
 #include "gStuff.h"
+#include "gBroadcast.h"
+#include "gMultiview.h"
 #include "tSysTime.h"
 #include "tDirectories.h"
 #include "tLocale.h"
@@ -298,6 +300,12 @@ void sg_StartupPlayerMenu()
             tConfItemBase::ReadFile( s );
         }
     }
+
+#ifndef DEDICATED
+    // custom client: a fresh profile gets the broadcast key layout on top
+    if ( st_FirstUse )
+        sg_BroadcastFirstRunKeys();
+#endif
 }
 
 #ifndef DEDICATED
@@ -471,6 +479,9 @@ void cleanup(eGrid *grid){
         }
 
         sr_glOut=false;
+#ifndef DEDICATED
+        gmv::Close();       // custom client: the multiview window goes before the game window
+#endif
         sr_ExitDisplay();
 
 #ifndef DEDICATED
@@ -536,6 +547,10 @@ int filter(const SDL_Event *tEvent){
             uMenu::quickexit=uMenu::QuickExit_Total;
             return false;
         }
+
+        // custom client: broadcast input (layout editor, multiview clicks, free camera mouse look)
+        if ( sg_BroadcastFilter( tEvent ) )
+            return 0;
 
         if(tEvent->type==SDL_MOUSEMOTION)
             if(tEvent->motion.x==sr_screenWidth/2 && tEvent->motion.y==sr_screenHeight/2)
@@ -958,6 +973,9 @@ int main(int argc,char **argv){
 
                     welcome();
 
+                    // custom client: an older broadcast profile gets the current key layout once
+                    sg_BroadcastUpgradeKeys();
+
                     //std::cout << "atexit\n";
 
                     sr_con.autoDisplayAtSwap=false;
@@ -999,6 +1017,7 @@ int main(int argc,char **argv){
                     tConsole::Message( e.GetName(), e.GetDescription(), 20 );
                 }
 
+                gmv::Close();
                 sr_ExitDisplay();
                 sr_RendererCleanup();
 

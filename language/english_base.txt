@@ -1212,6 +1212,214 @@ input_cockpit_key_4_text			Cockpit key 4
 input_cockpit_key_5_text			Cockpit key 5
 
 input_cockpit_key_1_help			Cockpit keys can trigger actions, such as showing/hiding parts of the cockpit. Their actual effect depends on the cockpit file you use.
+
+# custom client: broadcast / observer suite
+input_broadcast_help_text			Broadcast: help sheet
+input_broadcast_help_help			Shows or hides the broadcast key reference on screen (operator only; hide it before going live).
+input_broadcast_toggle_text			Broadcast: cameras on/off
+input_broadcast_toggle_help			Switches the broadcast cameras on or off. They only drive the view while you spectate or are dead.
+input_broadcast_auto_text			Broadcast: auto-director
+input_broadcast_auto_help			Lets the client pick players and shots by itself. Any manual camera or player key pauses it for a few seconds.
+input_broadcast_clean_feed_toggle_text			Broadcast: clean feed
+input_broadcast_clean_feed_toggle_help			Hides the game's own HUD, minimap, chat lines, center messages, key overlay and frame graph.
+input_broadcast_graphics_toggle_text			Broadcast: graphics on/off
+input_broadcast_graphics_toggle_help			Shows or hides the broadcast graphics package (score bug, kill feed, name card, roster, round banner).
+input_broadcast_names_toggle_text			Broadcast: name tags
+input_broadcast_names_toggle_help			Shows or hides the player names floating over the cycles.
+input_broadcast_roster_toggle_text			Broadcast: roster
+input_broadcast_roster_toggle_help			Shows or hides the player roster with slot numbers on the left.
+input_broadcast_safe_area_toggle_text			Broadcast: safe-area guides
+input_broadcast_safe_area_toggle_help			Shows or hides the TV action-safe (93%) and title-safe (90%) guides.
+input_broadcast_pip_next_text			Broadcast: picture-in-picture
+input_broadcast_pip_next_help			Cycles the picture-in-picture view: off, tactical map, rival chase, target POV.
+input_broadcast_pip_corner_text			Broadcast: PiP corner
+input_broadcast_pip_corner_help			Moves the picture-in-picture view to the next corner.
+input_broadcast_marker_text			Broadcast: highlight marker
+input_broadcast_marker_help			Writes a timestamped highlight marker to broadcast/markers.csv in your settings folder.
+input_broadcast_operator_hud_text			Broadcast: operator HUD mode
+input_broadcast_operator_hud_help			Cycles the operator status strip: hidden, shown briefly after each action, always shown.
+input_broadcast_transition_toggle_text			Broadcast: glide or cut
+input_broadcast_transition_toggle_help			Switches between smooth glides and hard cuts when the shot type changes.
+input_broadcast_name_card_text			Broadcast: show name card
+input_broadcast_name_card_help			Shows the lower-third name card of the followed player again.
+input_broadcast_shot_chase_text			Broadcast shot: chase
+input_broadcast_shot_chase_help			Camera behind the followed player.
+input_broadcast_shot_high_text			Broadcast shot: high chase
+input_broadcast_shot_high_help			High camera behind the followed player, looking down at the walls around them.
+input_broadcast_shot_pov_text			Broadcast shot: POV
+input_broadcast_shot_pov_help			First-person view from the followed player's cycle.
+input_broadcast_shot_tracking_text			Broadcast shot: tracking
+input_broadcast_shot_tracking_help			Camera running alongside the followed player.
+input_broadcast_shot_orbit_text			Broadcast shot: orbit
+input_broadcast_shot_orbit_help			Camera circling the followed player.
+input_broadcast_shot_duel_text			Broadcast shot: duel
+input_broadcast_shot_duel_help			Frames the followed player and the nearest opponent from the side.
+input_broadcast_shot_action_text			Broadcast shot: action
+input_broadcast_shot_action_help			Wide camera that keeps every living player in the picture.
+input_broadcast_shot_tactical_text			Broadcast shot: tactical
+input_broadcast_shot_tactical_help			Overhead view of the whole arena, north up.
+input_broadcast_shot_free_text			Broadcast shot: free camera
+input_broadcast_shot_free_help			Free-flying camera. Arrows move, Page Up/Down change height, hold the right mouse button to look, wheel sets speed.
+input_broadcast_shot_fixed_text			Broadcast shot: fixed cameras
+input_broadcast_shot_fixed_help			Fixed high cameras around the arena and your saved presets. Press again for the next one.
+input_broadcast_shot_next_text			Broadcast shot: next type
+input_broadcast_shot_next_help			Steps to the next shot type.
+input_broadcast_camera_reset_text			Broadcast: reset camera
+input_broadcast_camera_reset_help			Resets the zoom and height of the current shot type.
+input_broadcast_player_next_text			Broadcast: next player
+input_broadcast_player_next_help			Follows the next living player.
+input_broadcast_player_prev_text			Broadcast: previous player
+input_broadcast_player_prev_help			Follows the previous living player.
+input_broadcast_follow_leader_text			Broadcast: follow leader
+input_broadcast_follow_leader_help			Follows the living player with the highest score.
+input_broadcast_follow_killer_text			Broadcast: follow last killer
+input_broadcast_follow_killer_help			Follows the player who made the latest kill.
+input_broadcast_preset_save_text			Broadcast: save camera preset
+input_broadcast_preset_save_help			Saves the current camera as a fixed preset (4 slots, rotating).
+input_broadcast_up_text			Broadcast: zoom in / fly forward
+input_broadcast_up_help			Zooms the current shot in. In the free camera: fly forward.
+input_broadcast_down_text			Broadcast: zoom out / fly back
+input_broadcast_down_help			Zooms the current shot out. In the free camera: fly back.
+input_broadcast_left_text			Broadcast: previous player / strafe left
+input_broadcast_left_help			Follows the previous player. In the free camera: move left.
+input_broadcast_right_text			Broadcast: next player / strafe right
+input_broadcast_right_help			Follows the next player. In the free camera: move right.
+input_broadcast_raise_text			Broadcast: camera up
+input_broadcast_raise_help			Raises the current shot. In the free camera: fly up.
+input_broadcast_lower_text			Broadcast: camera down
+input_broadcast_lower_help			Lowers the current shot. In the free camera: fly down.
+input_broadcast_player_1_text			Broadcast: follow player 1
+input_broadcast_player_1_help			Follows the player in slot 1 (slots are numbered by team, then join order; see the roster).
+input_broadcast_player_2_text			Broadcast: follow player 2
+input_broadcast_player_2_help			Follows the player in slot 2 (slots are numbered by team, then join order; see the roster).
+input_broadcast_player_3_text			Broadcast: follow player 3
+input_broadcast_player_3_help			Follows the player in slot 3 (slots are numbered by team, then join order; see the roster).
+input_broadcast_player_4_text			Broadcast: follow player 4
+input_broadcast_player_4_help			Follows the player in slot 4 (slots are numbered by team, then join order; see the roster).
+input_broadcast_player_5_text			Broadcast: follow player 5
+input_broadcast_player_5_help			Follows the player in slot 5 (slots are numbered by team, then join order; see the roster).
+input_broadcast_player_6_text			Broadcast: follow player 6
+input_broadcast_player_6_help			Follows the player in slot 6 (slots are numbered by team, then join order; see the roster).
+input_broadcast_player_7_text			Broadcast: follow player 7
+input_broadcast_player_7_help			Follows the player in slot 7 (slots are numbered by team, then join order; see the roster).
+input_broadcast_player_8_text			Broadcast: follow player 8
+input_broadcast_player_8_help			Follows the player in slot 8 (slots are numbered by team, then join order; see the roster).
+input_broadcast_player_9_text			Broadcast: follow player 9
+input_broadcast_player_9_help			Follows the player in slot 9 (slots are numbered by team, then join order; see the roster).
+input_broadcast_player_10_text			Broadcast: follow player 10
+input_broadcast_player_10_help			Follows the player in slot 10 (slots are numbered by team, then join order; see the roster).
+
+input_broadcast_shot_fortress_text			Broadcast shot: fortress
+input_broadcast_shot_fortress_help			Camera on a team's fortress zone, framing the cycles fighting over it. Press again for the next fortress.
+input_broadcast_multiview_text			Broadcast: multiview window
+input_broadcast_multiview_help			Opens or closes the multiview on your second monitor: nine live shots, click one (or press its number) to put it on air.
+input_broadcast_layout_editor_text			Broadcast: layout editor
+input_broadcast_layout_editor_help			Move, resize, show and hide the on-screen graphics with the mouse.
+input_broadcast_gauge_toggle_text			Broadcast: speed / rubber gauge
+input_broadcast_gauge_toggle_help			Shows or hides the speed, rubber and brake gauge of the watched player.
+input_broadcast_take_1_text			Broadcast: take multiview tile 1
+input_broadcast_take_1_help			Puts multiview tile 1 on air.
+input_broadcast_take_2_text			Broadcast: take multiview tile 2
+input_broadcast_take_2_help			Puts multiview tile 2 on air.
+input_broadcast_take_3_text			Broadcast: take multiview tile 3
+input_broadcast_take_3_help			Puts multiview tile 3 on air.
+input_broadcast_take_4_text			Broadcast: take multiview tile 4
+input_broadcast_take_4_help			Puts multiview tile 4 on air.
+input_broadcast_take_5_text			Broadcast: take multiview tile 5
+input_broadcast_take_5_help			Puts multiview tile 5 on air.
+input_broadcast_take_6_text			Broadcast: take multiview tile 6
+input_broadcast_take_6_help			Puts multiview tile 6 on air.
+input_broadcast_take_7_text			Broadcast: take multiview tile 7
+input_broadcast_take_7_help			Puts multiview tile 7 on air.
+input_broadcast_take_8_text			Broadcast: take multiview tile 8
+input_broadcast_take_8_help			Puts multiview tile 8 on air.
+input_broadcast_take_9_text			Broadcast: take multiview tile 9
+input_broadcast_take_9_help			Puts multiview tile 9 on air.
+broadcast_layout_text			Edit on-screen layout
+broadcast_layout_help			Move, resize, show and hide the broadcast graphics with the mouse (opens when you close this menu).
+broadcast_gauge_text			Speed / rubber gauge
+broadcast_gauge_help			Shows the speed, rubber and brake gauge of the watched player, also in the clean feed.
+broadcast_fortress_text			Fortress status
+broadcast_fortress_help			Shows how far each team's fortress has been taken, under the score bug.
+broadcast_multiview_text			Multiview on second monitor
+broadcast_multiview_help			Nine live shots on your second monitor; click a tile or press its number to put it on air.
+broadcast_multiview_fps_text			Multiview refresh rate
+broadcast_multiview_fps_help			How many times per second each multiview tile is redrawn. Lower it if the game slows down.
+broadcast_multiview_display_text			Multiview monitor
+broadcast_multiview_display_help			Which monitor the multiview opens on; -1 picks the first monitor the game is not on.
+broadcast_multiview_windowed_text			Multiview in a window
+broadcast_multiview_windowed_help			Opens the multiview as a normal window you can move and resize instead of filling the monitor.
+broadcast_fortress_height_help			Height factor of the fortress camera.
+broadcast_multiview_tile_width_help			Width in pixels of each multiview tile (16:9).
+broadcast_multiview_tiles_per_frame_help			How many multiview tiles may be drawn in one game frame.
+broadcast_number_keys_help			Number row: 0 follows player slots, 1 takes multiview tiles, 2 takes tiles while the multiview is open. Shift swaps.
+broadcast_keys_version_help			Which broadcast key layout this profile has received (2 = no-numpad layout). Set to 0 to load broadcast_keys.cfg again on the next start.
+broadcast_fortress_status_help			Shows how far each team's fortress has been taken, under the score bug.
+broadcast_multiview_tile_1_help			Multiview tile 1: a shot (CHASE HIGH POV TRACKING ORBIT DUEL ACTION TACTICAL FIXED FREE FORTRESS) and who it follows (TARGET HOT1 HOT2 ATTACK1 ATTACK2 RIVAL LEADER SLOT1 ZONE1 CAM1).
+broadcast_multiview_tile_2_help			Multiview tile 2: a shot (CHASE HIGH POV TRACKING ORBIT DUEL ACTION TACTICAL FIXED FREE FORTRESS) and who it follows (TARGET HOT1 HOT2 ATTACK1 ATTACK2 RIVAL LEADER SLOT1 ZONE1 CAM1).
+broadcast_multiview_tile_3_help			Multiview tile 3: a shot (CHASE HIGH POV TRACKING ORBIT DUEL ACTION TACTICAL FIXED FREE FORTRESS) and who it follows (TARGET HOT1 HOT2 ATTACK1 ATTACK2 RIVAL LEADER SLOT1 ZONE1 CAM1).
+broadcast_multiview_tile_4_help			Multiview tile 4: a shot (CHASE HIGH POV TRACKING ORBIT DUEL ACTION TACTICAL FIXED FREE FORTRESS) and who it follows (TARGET HOT1 HOT2 ATTACK1 ATTACK2 RIVAL LEADER SLOT1 ZONE1 CAM1).
+broadcast_multiview_tile_5_help			Multiview tile 5: a shot (CHASE HIGH POV TRACKING ORBIT DUEL ACTION TACTICAL FIXED FREE FORTRESS) and who it follows (TARGET HOT1 HOT2 ATTACK1 ATTACK2 RIVAL LEADER SLOT1 ZONE1 CAM1).
+broadcast_multiview_tile_6_help			Multiview tile 6: a shot (CHASE HIGH POV TRACKING ORBIT DUEL ACTION TACTICAL FIXED FREE FORTRESS) and who it follows (TARGET HOT1 HOT2 ATTACK1 ATTACK2 RIVAL LEADER SLOT1 ZONE1 CAM1).
+broadcast_multiview_tile_7_help			Multiview tile 7: a shot (CHASE HIGH POV TRACKING ORBIT DUEL ACTION TACTICAL FIXED FREE FORTRESS) and who it follows (TARGET HOT1 HOT2 ATTACK1 ATTACK2 RIVAL LEADER SLOT1 ZONE1 CAM1).
+broadcast_multiview_tile_8_help			Multiview tile 8: a shot (CHASE HIGH POV TRACKING ORBIT DUEL ACTION TACTICAL FIXED FREE FORTRESS) and who it follows (TARGET HOT1 HOT2 ATTACK1 ATTACK2 RIVAL LEADER SLOT1 ZONE1 CAM1).
+broadcast_multiview_tile_9_help			Multiview tile 9: a shot (CHASE HIGH POV TRACKING ORBIT DUEL ACTION TACTICAL FIXED FREE FORTRESS) and who it follows (TARGET HOT1 HOT2 ATTACK1 ATTACK2 RIVAL LEADER SLOT1 ZONE1 CAM1).
+broadcast_layout_scorebug_help			Position and size of the scorebug widget, set by the layout editor (empty = default).
+broadcast_layout_fortress_help			Position and size of the fortress widget, set by the layout editor (empty = default).
+broadcast_layout_killfeed_help			Position and size of the killfeed widget, set by the layout editor (empty = default).
+broadcast_layout_namecard_help			Position and size of the namecard widget, set by the layout editor (empty = default).
+broadcast_layout_roster_help			Position and size of the roster widget, set by the layout editor (empty = default).
+broadcast_layout_banner_help			Position and size of the banner widget, set by the layout editor (empty = default).
+broadcast_layout_gauge_help			Position and size of the gauge widget, set by the layout editor (empty = default).
+broadcast_layout_pip_help			Position and size of the pip widget, set by the layout editor (empty = default).
+broadcast_menu			Broadcast / Observer
+broadcast_menu_help			Camera director, clean feed, broadcast graphics and data feed for streaming.
+broadcast_cameras_text			Broadcast cameras
+broadcast_cameras_help			Drive the view with the broadcast cameras while you spectate or are dead.
+broadcast_auto_text			Auto-director
+broadcast_auto_help			Let the client pick players and shots by itself.
+broadcast_clean_text			Clean feed
+broadcast_clean_help			Hide the game's own HUD, chat lines and center messages.
+broadcast_graphics_text			Broadcast graphics
+broadcast_graphics_help			Show the broadcast graphics package.
+broadcast_score_bug_text			Score bug
+broadcast_score_bug_help			Team or leader scores with the round clock at the top.
+broadcast_kill_feed_text			Kill feed
+broadcast_kill_feed_help			Recent derezzes in the top right corner.
+broadcast_roster_text			Roster
+broadcast_roster_help			Player list with slot numbers on the left.
+broadcast_names_text			Name tags
+broadcast_names_help			Player names over the cycles.
+broadcast_cut_on_switch_text			Cut between players
+broadcast_cut_on_switch_help			Switching players is a hard cut instead of a camera move.
+broadcast_transition_time_text			Glide time
+broadcast_transition_time_help			Seconds a glide between shot types takes.
+broadcast_fov_text			Field of view
+broadcast_fov_help			Field of view of the broadcast cameras.
+broadcast_safe_area_text			Safe-area guides
+broadcast_safe_area_help			Show TV action-safe and title-safe guides.
+broadcast_text_files_text			Text files for OBS
+broadcast_text_files_help			Write title, clock, scores and the followed player to text files in broadcast/ in your settings folder.
+broadcast_http_port_text			Data feed port
+broadcast_http_port_help			Port of the local data feed and overlay pages (http://127.0.0.1:port/overlay). 0 turns it off.
+broadcast_auto_director_help			1 lets the auto-director pick players and shots.
+broadcast_director_picks_shots_help			1: the auto-director also picks the shot type; 0: it only picks players and you choose the shot.
+broadcast_clean_feed_help			1 hides the game's own HUD, chat lines and center messages.
+broadcast_lower_third_help			Name card of the followed player: 0 off, 1 on every cut, 2 always.
+broadcast_name_tags_help			Show player names over the cycles.
+broadcast_operator_hud_help			Operator status strip: 0 never, 1 briefly after each action, 2 always.
+broadcast_title_help			Event title shown in the score bug, e.g. BROADCAST_TITLE Weekly Fortress Cup.
+broadcast_team_names_help			Optional team names in team order, separated by semicolons, e.g. BROADCAST_TEAM_NAMES Red Rockets;Blue Bandits.
+broadcast_transition_help			0: shot changes are hard cuts; 1: they glide.
+broadcast_smoothing_help			Multiplier for how fast the cameras follow (higher is tighter).
+broadcast_pip_help			Picture-in-picture: 0 off, 1 tactical map, 2 rival chase, 3 target POV.
+broadcast_pip_corner_help			Picture-in-picture corner: 0 top left, 1 top right, 2 bottom left, 3 bottom right.
+broadcast_pip_size_help			Picture-in-picture width as a fraction of the screen width.
+broadcast_http_lan_help			1 serves the data feed to other computers on your network too (default: this computer only).
+broadcast_director_min_shot_help			Shortest shot the auto-director holds, in seconds.
+broadcast_director_max_shot_help			Longest shot before the auto-director looks for something else, in seconds.
+broadcast_director_resume_help			Seconds the auto-director waits after you take over manually.
+broadcast_director_death_hold_help			Seconds the auto-director stays on a player who just got derezzed.
 input_cockpit_key_2_help			Cockpit keys can trigger actions, such as showing/hiding parts of the cockpit. Their actual effect depends on the cockpit file you use.
 input_cockpit_key_3_help			Cockpit keys can trigger actions, such as showing/hiding parts of the cockpit. Their actual effect depends on the cockpit file you use.
 input_cockpit_key_4_help			Cockpit keys can trigger actions, such as showing/hiding parts of the cockpit. Their actual effect depends on the cockpit file you use.

@@ -326,6 +326,30 @@ FTFont &rFontContainer::New(int size) {
 }
 rFontContainer sr_Font;
 
+// custom client: raw text helpers for HUD overlays. Coordinates and height
+// are in GL screen units (-1..1); the caller sets the colour. Unlike
+// rTextField these never draw a bright backdrop behind dark colours.
+float sr_TextWidthRaw( char const * utf8, float height )
+{
+    tString in( utf8 );
+    STRING_TO_FTGL( in, str );
+    return sr_Font.GetWidth( str, height );
+}
+
+void sr_TextBBoxRaw( char const * utf8, float height, float & l, float & b, float & r, float & t )
+{
+    tString in( utf8 );
+    STRING_TO_FTGL( in, str );
+    sr_Font.BBox( str, height, tCoord( 0, 0 ), l, b, r, t );
+}
+
+void sr_DrawTextRaw( char const * utf8, float height, float x, float y )
+{
+    tString in( utf8 );
+    STRING_TO_FTGL( in, str );
+    sr_Font.Render( str, height, tCoord( x, y ) );
+}
+
 void sr_ReloadFont(void) {
     sr_Font.clear();
 }

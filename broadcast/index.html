@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Retrocycles broadcast feed</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 24px; background: #07090c; color: #e8eef7; font: 16px/1.5 "Segoe UI", Arial, sans-serif; max-width: 760px; }
+  a { color: #40dcff; }
+  code { background: #121722; padding: 1px 6px; border-radius: 3px; }
+  li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<h1>Retrocycles broadcast feed</h1>
+<p>Pages and data served by the broadcast client. Add the pages to OBS or vMix as browser sources.</p>
+<ul>
+  <li><a href="/overlay">/overlay</a> &ndash; graphics package (score bug, kill feed, name card), 1920x1080 transparent</li>
+  <li><a href="/overlay?roster=1&amp;scorebug=0&amp;killfeed=0&amp;lower=0">/overlay?roster=1&amp;...</a> &ndash; any single element on its own</li>
+  <li><a href="/minimap">/minimap</a> &ndash; live tactical map with cycle paths, square</li>
+  <li><a href="/dashboard">/dashboard</a> &ndash; producer and caster dashboard</li>
+  <li><a href="/state.json">/state.json</a> &ndash; live game state (vMix Data Sources, Bitfocus Companion, custom HUDs)</li>
+  <li><a href="/events.json">/events.json</a> &ndash; kills, round results and highlight markers with timestamps</li>
+</ul>
+<p>These files live in the <code>broadcast</code> folder next to the game; edit them to restyle the graphics.</p>
+</body>
+</html>
