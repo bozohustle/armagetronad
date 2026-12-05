@@ -159,6 +159,7 @@ extern bool sr_laggometer;
 extern bool sr_predictObjects;
 extern bool sr_texturesTruecolor;
 extern bool sr_keepWindowActive;
+extern int sr_borderlessFullscreen;   // custom client: 0 real fullscreen, 1 borderless (+1 px), 2 borderless exact
 
 extern tString renderer_identification;  // type of renderer used
 

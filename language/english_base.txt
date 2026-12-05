@@ -1230,8 +1230,8 @@ input_broadcast_roster_toggle_text			Broadcast: roster
 input_broadcast_roster_toggle_help			Shows or hides the player roster with slot numbers on the left.
 input_broadcast_safe_area_toggle_text			Broadcast: safe-area guides
 input_broadcast_safe_area_toggle_help			Shows or hides the TV action-safe (93%) and title-safe (90%) guides.
-input_broadcast_pip_next_text			Broadcast: picture-in-picture
-input_broadcast_pip_next_help			Cycles the picture-in-picture view: off, tactical map, rival chase, target POV.
+input_broadcast_pip_next_text			Broadcast: PiP next preset
+input_broadcast_pip_next_help			Steps the picture-in-picture through BROADCAST_PIP_CYCLE (Shift: backwards).
 input_broadcast_pip_corner_text			Broadcast: PiP corner
 input_broadcast_pip_corner_help			Moves the picture-in-picture view to the next corner.
 input_broadcast_marker_text			Broadcast: highlight marker
@@ -1353,7 +1353,7 @@ broadcast_fortress_height_help			Height factor of the fortress camera.
 broadcast_multiview_tile_width_help			Width in pixels of each multiview tile (16:9).
 broadcast_multiview_tiles_per_frame_help			How many multiview tiles may be drawn in one game frame.
 broadcast_number_keys_help			Number row: 0 follows player slots, 1 takes multiview tiles, 2 takes tiles while the multiview is open. Shift swaps.
-broadcast_keys_version_help			Which broadcast key layout this profile has received (2 = no-numpad layout). Set to 0 to load broadcast_keys.cfg again on the next start.
+broadcast_keys_version_help			Which broadcast key layout this profile has received (3 = v2.1 layout). Set to 0 to load broadcast_keys.cfg again on the next start.
 broadcast_fortress_status_help			Shows how far each team's fortress has been taken, under the score bug.
 broadcast_multiview_tile_1_help			Multiview tile 1: a shot (CHASE HIGH POV TRACKING ORBIT DUEL ACTION TACTICAL FIXED FREE FORTRESS) and who it follows (TARGET HOT1 HOT2 ATTACK1 ATTACK2 RIVAL LEADER SLOT1 ZONE1 CAM1).
 broadcast_multiview_tile_2_help			Multiview tile 2: a shot (CHASE HIGH POV TRACKING ORBIT DUEL ACTION TACTICAL FIXED FREE FORTRESS) and who it follows (TARGET HOT1 HOT2 ATTACK1 ATTACK2 RIVAL LEADER SLOT1 ZONE1 CAM1).
@@ -1372,6 +1372,135 @@ broadcast_layout_roster_help			Position and size of the roster widget, set by th
 broadcast_layout_banner_help			Position and size of the banner widget, set by the layout editor (empty = default).
 broadcast_layout_gauge_help			Position and size of the gauge widget, set by the layout editor (empty = default).
 broadcast_layout_pip_help			Position and size of the pip widget, set by the layout editor (empty = default).
+input_broadcast_pip_toggle_text			Broadcast: PiP on / off
+input_broadcast_pip_toggle_help			Turns the picture-in-picture on or off. Shift steps through BROADCAST_PIP_CYCLE.
+input_broadcast_pip_prev_text			Broadcast: PiP previous preset
+input_broadcast_pip_prev_help			Steps back through BROADCAST_PIP_CYCLE.
+input_broadcast_pip_swap_text			Broadcast: swap PiP and program
+input_broadcast_pip_swap_help			Puts the PiP camera on air and the program camera into the PiP.
+input_broadcast_pip_size_text			Broadcast: PiP size
+input_broadcast_pip_size_help			Steps the PiP through the sizes in BROADCAST_PIP_SIZES.
+input_broadcast_pip_player_next_text			Broadcast: PiP next player
+input_broadcast_pip_player_next_help			The PiP follows the next living player.
+input_broadcast_pip_player_prev_text			Broadcast: PiP previous player
+input_broadcast_pip_player_prev_help			The PiP follows the previous living player.
+input_broadcast_pip_shot_chase_text			Broadcast: PiP chase
+input_broadcast_pip_shot_chase_help			Puts the chase shot in the picture-in-picture. Pressing it again turns the PiP off.
+input_broadcast_pip_shot_high_text			Broadcast: PiP high chase
+input_broadcast_pip_shot_high_help			Puts the high chase shot in the picture-in-picture. Pressing it again turns the PiP off.
+input_broadcast_pip_shot_pov_text			Broadcast: PiP POV
+input_broadcast_pip_shot_pov_help			Puts the POV shot in the picture-in-picture. Pressing it again turns the PiP off.
+input_broadcast_pip_shot_tracking_text			Broadcast: PiP tracking
+input_broadcast_pip_shot_tracking_help			Puts the tracking shot in the picture-in-picture. Pressing it again turns the PiP off.
+input_broadcast_pip_shot_orbit_text			Broadcast: PiP orbit
+input_broadcast_pip_shot_orbit_help			Puts the orbit shot in the picture-in-picture. Pressing it again turns the PiP off.
+input_broadcast_pip_shot_duel_text			Broadcast: PiP duel
+input_broadcast_pip_shot_duel_help			Puts the duel shot in the picture-in-picture. Pressing it again turns the PiP off.
+input_broadcast_pip_shot_action_text			Broadcast: PiP action
+input_broadcast_pip_shot_action_help			Puts the action shot in the picture-in-picture. Pressing it again turns the PiP off.
+input_broadcast_pip_shot_tactical_text			Broadcast: PiP tactical map
+input_broadcast_pip_shot_tactical_help			Puts the tactical map shot in the picture-in-picture. Pressing it again turns the PiP off.
+input_broadcast_pip_shot_fixed_text			Broadcast: PiP fixed camera
+input_broadcast_pip_shot_fixed_help			Puts the fixed camera shot in the picture-in-picture. Pressing it again cycles the cameras.
+input_broadcast_pip_shot_fortress_text			Broadcast: PiP fortress
+input_broadcast_pip_shot_fortress_help			Puts the fortress shot in the picture-in-picture. Pressing it again cycles the fortresses.
+input_broadcast_pip_tile_1_text			Broadcast: PiP shows tile 1
+input_broadcast_pip_tile_1_help			Mirrors multiview tile 1 in the picture-in-picture (same as Ctrl + 1).
+input_broadcast_pip_tile_2_text			Broadcast: PiP shows tile 2
+input_broadcast_pip_tile_2_help			Mirrors multiview tile 2 in the picture-in-picture (same as Ctrl + 2).
+input_broadcast_pip_tile_3_text			Broadcast: PiP shows tile 3
+input_broadcast_pip_tile_3_help			Mirrors multiview tile 3 in the picture-in-picture (same as Ctrl + 3).
+input_broadcast_pip_tile_4_text			Broadcast: PiP shows tile 4
+input_broadcast_pip_tile_4_help			Mirrors multiview tile 4 in the picture-in-picture (same as Ctrl + 4).
+input_broadcast_pip_tile_5_text			Broadcast: PiP shows tile 5
+input_broadcast_pip_tile_5_help			Mirrors multiview tile 5 in the picture-in-picture (same as Ctrl + 5).
+input_broadcast_pip_tile_6_text			Broadcast: PiP shows tile 6
+input_broadcast_pip_tile_6_help			Mirrors multiview tile 6 in the picture-in-picture (same as Ctrl + 6).
+input_broadcast_pip_tile_7_text			Broadcast: PiP shows tile 7
+input_broadcast_pip_tile_7_help			Mirrors multiview tile 7 in the picture-in-picture (same as Ctrl + 7).
+input_broadcast_pip_tile_8_text			Broadcast: PiP shows tile 8
+input_broadcast_pip_tile_8_help			Mirrors multiview tile 8 in the picture-in-picture (same as Ctrl + 8).
+input_broadcast_pip_tile_9_text			Broadcast: PiP shows tile 9
+input_broadcast_pip_tile_9_help			Mirrors multiview tile 9 in the picture-in-picture (same as Ctrl + 9).
+input_broadcast_teamview_text			Broadcast: team view
+input_broadcast_teamview_help			Opens or closes the team view on your third monitor: a wide shot of every player of one team.
+input_broadcast_teamview_next_team_text			Broadcast: team view next team
+input_broadcast_teamview_next_team_help			Shows the next team in the team view (Shift: the previous team).
+input_broadcast_teamview_take_1_text			Broadcast: take team view player 1
+input_broadcast_teamview_take_1_help			Puts player 1 of the team view on air with the team view wide shot (same as Alt + 1).
+input_broadcast_teamview_take_2_text			Broadcast: take team view player 2
+input_broadcast_teamview_take_2_help			Puts player 2 of the team view on air with the team view wide shot (same as Alt + 2).
+input_broadcast_teamview_take_3_text			Broadcast: take team view player 3
+input_broadcast_teamview_take_3_help			Puts player 3 of the team view on air with the team view wide shot (same as Alt + 3).
+input_broadcast_teamview_take_4_text			Broadcast: take team view player 4
+input_broadcast_teamview_take_4_help			Puts player 4 of the team view on air with the team view wide shot (same as Alt + 4).
+input_broadcast_teamview_take_5_text			Broadcast: take team view player 5
+input_broadcast_teamview_take_5_help			Puts player 5 of the team view on air with the team view wide shot (same as Alt + 5).
+input_broadcast_teamview_take_6_text			Broadcast: take team view player 6
+input_broadcast_teamview_take_6_help			Puts player 6 of the team view on air with the team view wide shot (same as Alt + 6).
+input_broadcast_teamview_take_7_text			Broadcast: take team view player 7
+input_broadcast_teamview_take_7_help			Puts player 7 of the team view on air with the team view wide shot (same as Alt + 7).
+input_broadcast_teamview_take_8_text			Broadcast: take team view player 8
+input_broadcast_teamview_take_8_help			Puts player 8 of the team view on air with the team view wide shot (same as Alt + 8).
+input_broadcast_teamview_take_9_text			Broadcast: take team view player 9
+input_broadcast_teamview_take_9_help			Puts player 9 of the team view on air with the team view wide shot (same as Alt + 9).
+input_broadcast_gauge_rubber_toggle_text			Broadcast: rubber meter
+input_broadcast_gauge_rubber_toggle_help			Shows or hides the rubber meter in the gauge.
+input_broadcast_gauge_brake_toggle_text			Broadcast: brake meter
+input_broadcast_gauge_brake_toggle_help			Shows or hides the brake meter in the gauge.
+input_broadcast_gauge_speed_toggle_text			Broadcast: speed dial
+input_broadcast_gauge_speed_toggle_help			Shows or hides the speed dial in the gauge.
+input_broadcast_capture_cut_toggle_text			Broadcast: cut after captures
+input_broadcast_capture_cut_toggle_help			Turns automatic camera changes after a fortress capture on or off.
+input_broadcast_fortress_follow_toggle_text			Broadcast: fortress cam follows
+input_broadcast_fortress_follow_toggle_help			Switches the fortress camera between the still wide view and following the fight.
+broadcast_borderless_fullscreen_text			Borderless full screen
+broadcast_borderless_fullscreen_help			0: real full screen. 1: borderless window over the monitor, so OBS and Discord can capture it (default). 2: borderless, exact size. Takes effect after changing the screen mode or restarting.
+broadcast_intermission_text			Between-rounds graphic
+broadcast_intermission_help			Shows a holding graphic with the last result and standings between rounds instead of a black screen.
+broadcast_follow_on_death_text			Follow the killer
+broadcast_follow_on_death_help			When the watched player dies, the camera moves to the killer.
+broadcast_capture_cut_text			Cut after captures
+broadcast_capture_cut_help			Let the cameras change by themselves when a fortress is captured. Off keeps your shot.
+broadcast_name_tags_always_text			Name tags always
+broadcast_name_tags_always_help			Name tags never fade out and show in every camera, the PiP and the presenter windows.
+broadcast_fortress_follow_text			Fortress cam follows
+broadcast_fortress_follow_help			Off: the fortress camera is a still, wide view of the whole base. On: it moves with the fight.
+broadcast_gauge_brake_text			Gauge: brake meter
+broadcast_gauge_brake_help			Shows the brake meter in the gauge.
+broadcast_gauge_rubber_text			Gauge: rubber meter
+broadcast_gauge_rubber_help			Shows the rubber meter in the gauge.
+broadcast_gauge_speed_text			Gauge: speed dial
+broadcast_gauge_speed_help			Shows the speed dial in the gauge.
+broadcast_teamview_windowed_text			Team view in a window
+broadcast_teamview_windowed_help			Opens the team view as a normal window instead of filling the monitor.
+broadcast_teamview_display_text			Team view monitor
+broadcast_teamview_display_help			Which monitor the team view opens on; -1 picks the first monitor neither the game nor the multiview is on.
+broadcast_teamview_fps_text			Team view refresh rate
+broadcast_teamview_fps_help			How many times per second each team view tile is redrawn.
+broadcast_teamview_text			Team view on third monitor
+broadcast_teamview_help			A wide shot of every player of one team on your third monitor; . switches teams, Alt + number or a click takes a player.
+broadcast_gauge_hide_on_help			Shots (separated by spaces) on which the gauge is hidden, e.g. TACTICAL FIXED. Empty: never hidden.
+broadcast_gauge_name_help			Shows the player name in the gauge.
+broadcast_fortress_distance_help			Distance factor of the still fortress camera (1 = the whole base fills the frame).
+broadcast_fortress_angle_help			Elevation in degrees of the still fortress camera.
+broadcast_director_fortress_alarm_help			1 lets the auto-director cut to a fortress that is about to fall.
+broadcast_pip_source_help			What the picture-in-picture shows: a shot and a subject like the multiview tiles (CHASE RIVAL, POV TARGET, FORTRESS ZONE1), or TILE n.
+broadcast_pip_subject_help			Who a player shot put in the PiP follows: TARGET, RIVAL, LEADER, HOT1, ATTACK1, SLOT1...
+broadcast_pip_cycle_help			PiP presets the PiP cycle key steps through, separated by ;
+broadcast_pip_sizes_help			PiP sizes (fractions of the screen width) the PiP size key steps through.
+broadcast_pip_shift_keys_help			1: Shift + a shot key puts that shot in the PiP.
+broadcast_intermission_standings_help			Shows team standings and player scores on the between-rounds graphic.
+broadcast_intermission_title_help			Title of the between-rounds graphic (empty: BROADCAST_TITLE).
+broadcast_intermission_text_help			An extra line on the between-rounds graphic (sponsor, socials, next match).
+broadcast_intermission_image_help			A picture (png or jpg) on the between-rounds graphic, relative to the data or settings folder, e.g. textures/logo.png.
+broadcast_teamview_tile_width_help			Width in pixels of each team view tile (16:9).
+broadcast_teamview_tiles_per_frame_help			How many team view tiles may be drawn in one game frame.
+broadcast_teamview_shot_help			Shot of the team view tiles: HIGH, CHASE, POV, TRACKING, ORBIT, DUEL.
+broadcast_teamview_zoom_help			Distance factor of the team view shots (above 1: wider than the program shot).
+broadcast_teamview_fov_help			Field of view of the team view shots (0 = BROADCAST_FOV).
+broadcast_teamview_take_shot_help			1: taking a team view player also takes the team view shot; 0: only switches the player.
+broadcast_teamview_team_help			Which team the team view shows (0 = the first team).
 broadcast_menu			Broadcast / Observer
 broadcast_menu_help			Camera director, clean feed, broadcast graphics and data feed for streaming.
 broadcast_cameras_text			Broadcast cameras

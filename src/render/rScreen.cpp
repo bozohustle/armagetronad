@@ -189,6 +189,13 @@ static tConfItem<int> winsizeLast_h("ARMAGETRON_LAST_WINDOWSIZE_H",lastSuccess.w
 static tConfItem<bool> fs_ci("FULLSCREEN",currentScreensetting.fullscreen);
 static tConfItem<bool> fs_lci("LAST_FULLSCREEN",lastSuccess.fullscreen);
 
+// custom client: "fullscreen" as a borderless window covering the monitor, so OBS window
+// capture, Discord screen share and the other monitors' windows keep working.
+// 0 = real fullscreen, 1 = borderless window one pixel taller than the monitor (drivers then
+// don't switch it to exclusive "independent flip" mode, which capture tools can't see), 2 = exact size
+int sr_borderlessFullscreen = 1;
+static tConfItem<int> sr_borderlessFullscreenConf("BROADCAST_BORDERLESS_FULLSCREEN",sr_borderlessFullscreen);
+
 #ifdef MACOSX
 static tConfItem<bool> lowdpi_ci("LOW_DPI_WINDOW",currentScreensetting.lowDPIWindow);
 static tConfItem<bool> lowdip_lci("LAST_LOW_DPI_WINDOW",lastSuccess.lowDPIWindow);
@@ -761,7 +768,7 @@ static bool lowlevel_sr_InitDisplay(){
 #endif
 
         // try fullscreen first if requested and sensible (only display 0 is supported)
-        if (currentScreensetting.fullscreen && currentScreensetting.displayIndex == 0)
+        if (currentScreensetting.fullscreen && currentScreensetting.displayIndex == 0 && sr_borderlessFullscreen <= 0)
         {
             sr_screen = SDL_CreateWindow("", defaultX, defaultY, sr_desktopWidth, sr_desktopHeight, attrib | SDL_WINDOW_FULLSCREEN_DESKTOP);
         }
@@ -802,7 +809,27 @@ static bool lowlevel_sr_InitDisplay(){
     }
 
     // SDL2 can resize window or toggle fullscreen without recreating a new window and therefore keeping existing GL context.
-    if (currentScreensetting.fullscreen)
+    if (currentScreensetting.fullscreen && sr_borderlessFullscreen > 0)
+    {
+        // custom client: borderless window over the whole monitor
+        SDL_SetHint( SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0" );
+        SDL_SetWindowFullscreen(sr_screen, 0);
+        SDL_Delay(10);
+        SDL_PumpEvents();
+        SDL_SetWindowBordered(sr_screen, SDL_FALSE);
+#if SDL_VERSION_ATLEAST(2, 0, 5)
+        SDL_SetWindowResizable(sr_screen, SDL_FALSE);
+#endif
+        sr_screenWidthInPoints  = screenBounds.w;
+        sr_screenHeightInPoints = screenBounds.h + ( sr_borderlessFullscreen == 1 ? 1 : 0 );
+        SDL_SetWindowSize(sr_screen, sr_screenWidthInPoints, sr_screenHeightInPoints);
+        SDL_SetWindowPosition(sr_screen, screenBounds.x, screenBounds.y);
+        SDL_Delay(10);
+        SDL_PumpEvents();
+        SDL_RaiseWindow(sr_screen);
+        SDL_SetRelativeMouseMode(SDL_TRUE);
+    }
+    else if (currentScreensetting.fullscreen)
     {
         bool fullscreenSuccess = true;
 
@@ -910,6 +937,7 @@ static bool lowlevel_sr_InitDisplay(){
         // Set windowed mode and size accordingly
         if (!SDL_SetWindowFullscreen(sr_screen, 0))
         {
+            SDL_SetWindowBordered(sr_screen, SDL_TRUE);   // custom client: undo the borderless fullscreen
             SDL_SetWindowSize(sr_screen, sr_screenWidthInPoints, sr_screenHeightInPoints);
             {
                 // Sometimes, setting the window size fails. Check the actual size to ver
@@ -1829,7 +1857,9 @@ void sr_DepthOffset(bool offset){
 void sr_Activate(bool active)
 {
     #ifndef DEDICATED
-    if ( !currentScreensetting.fullscreen && !active && sr_keepWindowActive )
+    // custom client: the borderless fullscreen keeps drawing without focus too, so a
+    // stream capture doesn't freeze or go black while OBS or Discord has the focus
+    if ( ( !currentScreensetting.fullscreen || sr_borderlessFullscreen > 0 ) && !active && sr_keepWindowActive )
     {
         sr_glOut=!active;
     }

@@ -4847,7 +4847,9 @@ void gCycle::RenderName( const eCamera* cam ) {
     float xp, yp, wp;
     float alpha = fadeOutNameOpacity;
 
-    if (fadeOutNameAfter == 0) return; /* XXX put that in ::Render() */
+    // custom client: broadcast name tags stay on and show in every broadcast camera
+    bool always = sg_BroadcastNamesAlways();
+    if (fadeOutNameAfter == 0 && !always) return; /* XXX put that in ::Render() */
     if ( !cam->RenderingMain() ) return; // no name in mirrored image
     if ( !showOwnName && cam->Player() == this->player ) return; // don't show own name
 
@@ -4891,7 +4893,7 @@ void gCycle::RenderName( const eCamera* cam ) {
     /* it is visible */
 
     bool doname = true;
-    if (fadeOutNameAfter > 0) {
+    if (fadeOutNameAfter > 0 && !always) {
         REAL now = tSysTimeFloat();
         if (timeCameIntoView == 0)
             timeCameIntoView = now;

@@ -88,6 +88,24 @@ extern bool sg_bcGauge, sg_bcFortress, sg_bcMultiview, sg_bcMvWindowed;
 extern float sg_bcMvFps;
 extern int sg_bcMvDisplay;
 void sg_BroadcastStartLayoutEditor();
+// v2.1 (bottom to top as well)
+extern bool sg_bcGaugeSpeed, sg_bcGaugeRubber, sg_bcGaugeBrake, sg_bcFortressFollow, sg_bcNamesAlways,
+    sg_bcCaptureCut, sg_bcFollowOnDeath, sg_bcIntermission, sg_bcTeamView, sg_bcTvWindowed;
+extern int sg_bcTvDisplay;
+extern float sg_bcTvFps;
+static uMenuItemInt  sg_bcM36(&sg_bcMenu,"$broadcast_borderless_fullscreen_text","$broadcast_borderless_fullscreen_help",sr_borderlessFullscreen,0,2,1);
+static uMenuItemToggle sg_bcM35(&sg_bcMenu,"$broadcast_intermission_text","$broadcast_intermission_help",sg_bcIntermission);
+static uMenuItemToggle sg_bcM34(&sg_bcMenu,"$broadcast_follow_on_death_text","$broadcast_follow_on_death_help",sg_bcFollowOnDeath);
+static uMenuItemToggle sg_bcM33(&sg_bcMenu,"$broadcast_capture_cut_text","$broadcast_capture_cut_help",sg_bcCaptureCut);
+static uMenuItemToggle sg_bcM32(&sg_bcMenu,"$broadcast_name_tags_always_text","$broadcast_name_tags_always_help",sg_bcNamesAlways);
+static uMenuItemToggle sg_bcM31(&sg_bcMenu,"$broadcast_fortress_follow_text","$broadcast_fortress_follow_help",sg_bcFortressFollow);
+static uMenuItemToggle sg_bcM30(&sg_bcMenu,"$broadcast_gauge_brake_text","$broadcast_gauge_brake_help",sg_bcGaugeBrake);
+static uMenuItemToggle sg_bcM29(&sg_bcMenu,"$broadcast_gauge_rubber_text","$broadcast_gauge_rubber_help",sg_bcGaugeRubber);
+static uMenuItemToggle sg_bcM28(&sg_bcMenu,"$broadcast_gauge_speed_text","$broadcast_gauge_speed_help",sg_bcGaugeSpeed);
+static uMenuItemToggle sg_bcM27(&sg_bcMenu,"$broadcast_teamview_windowed_text","$broadcast_teamview_windowed_help",sg_bcTvWindowed);
+static uMenuItemInt  sg_bcM26(&sg_bcMenu,"$broadcast_teamview_display_text","$broadcast_teamview_display_help",sg_bcTvDisplay,-1,7,1);
+static uMenuItemReal sg_bcM25(&sg_bcMenu,"$broadcast_teamview_fps_text","$broadcast_teamview_fps_help",sg_bcTvFps,5,60,5);
+static uMenuItemToggle sg_bcM24(&sg_bcMenu,"$broadcast_teamview_text","$broadcast_teamview_help",sg_bcTeamView);
 static uMenuItemInt  sg_bcM14(&sg_bcMenu,"$broadcast_http_port_text","$broadcast_http_port_help",sg_bcHttpPort,0,65535,1);
 static uMenuItemToggle sg_bcM21(&sg_bcMenu,"$broadcast_multiview_windowed_text","$broadcast_multiview_windowed_help",sg_bcMvWindowed);
 static uMenuItemInt  sg_bcM20(&sg_bcMenu,"$broadcast_multiview_display_text","$broadcast_multiview_display_help",sg_bcMvDisplay,-1,7,1);

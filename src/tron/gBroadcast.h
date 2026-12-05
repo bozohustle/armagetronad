@@ -44,6 +44,11 @@ bool sg_BroadcastHideGameHud();
 
 //! true if the in-world player names over the cycles should be drawn
 bool sg_BroadcastShowNames();
+//! name tags never fade out and show in every camera (PiP, multiview, team view)
+bool sg_BroadcastNamesAlways();
+//! between rounds (no arena to draw): the intermission card instead of a black screen.
+//! Draws into a cleared frame; returns false if nothing was drawn.
+bool sg_BroadcastIntermission();
 
 //! round start / round end (cameras are created and destroyed with the round)
 void sg_BroadcastNewRound();

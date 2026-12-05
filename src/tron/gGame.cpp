@@ -4755,7 +4755,11 @@ bool gGame::GameLoop(bool input){
                 }
 
                 if ( sr_glOut )
+                {
                     rSysDep::ClearGL();
+                    if ( synced )
+                        sg_BroadcastIntermission();
+                }
             }
 
             if ( input )
@@ -4786,7 +4790,10 @@ bool gGame::GameLoop(bool input){
         if (input)
         {
             if (sr_glOut)
+            {
                 rSysDep::ClearGL();
+                sg_BroadcastIntermission();
+            }
             rSysDep::SwapGL();
         }
 #endif

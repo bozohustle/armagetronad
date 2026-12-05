@@ -42,6 +42,7 @@ of the License, or (at your option) any later version.
 #include "rRender.h"
 #include "rViewport.h"
 #include "rFont.h"
+#include "rTexture.h"
 #include "tConfiguration.h"
 #include "tDirectories.h"
 #include "tRectangle.h"
@@ -62,6 +63,7 @@ of the License, or (at your option) any later version.
 #include <ctime>
 #include <cstring>
 #include <cstdlib>
+#include <functional>
 
 float sr_TextWidthRaw( char const * utf8, float height );
 void  sr_DrawTextRaw( char const * utf8, float height, float x, float y );
@@ -218,11 +220,88 @@ static tConfItemLine      c72( "BROADCAST_LAYOUT_BANNER", sg_bcLayout[ W_BANNER 
 static tConfItemLine      c73( "BROADCAST_LAYOUT_GAUGE", sg_bcLayout[ W_GAUGE ] );
 static tConfItemLine      c74( "BROADCAST_LAYOUT_PIP", sg_bcLayout[ W_PIP ] );
 
+// v2.1: gauge contents
+static tString sg_bcGaugeHide( "TACTICAL" );    // shots during which the gauge is hidden
+bool sg_bcGaugeSpeed = true, sg_bcGaugeRubber = true, sg_bcGaugeBrake = true, sg_bcGaugeName = true;
+static tConfItemLine      c75( "BROADCAST_GAUGE_HIDE_ON", sg_bcGaugeHide );
+static tConfItem< bool >  c76( "BROADCAST_GAUGE_SPEED", sg_bcGaugeSpeed );
+static tConfItem< bool >  c77( "BROADCAST_GAUGE_RUBBER", sg_bcGaugeRubber );
+static tConfItem< bool >  c78( "BROADCAST_GAUGE_BRAKE", sg_bcGaugeBrake );
+static tConfItem< bool >  c79( "BROADCAST_GAUGE_NAME", sg_bcGaugeName );
+
+// v2.1: fortress camera
+bool  sg_bcFortressFollow = false;      // false: a still, wide view of the whole base; true: frames the fight (v2.0)
+static float sg_bcFortressDistance = 1.25f; // distance factor of the still view
+static float sg_bcFortressAngle = 50;   // elevation in degrees
+static tConfItem< bool >  c80( "BROADCAST_FORTRESS_FOLLOW", sg_bcFortressFollow );
+static tConfItem< float > c81( "BROADCAST_FORTRESS_DISTANCE", sg_bcFortressDistance );
+static tConfItem< float > c82( "BROADCAST_FORTRESS_ANGLE", sg_bcFortressAngle );
+
+// v2.1: name tags, automatic camera changes
+bool sg_bcNamesAlways = true;           // name tags never fade out and show in every camera
+bool sg_bcCaptureCut = false;           // change cameras by themselves when a fortress is captured
+bool sg_bcFollowOnDeath = true;         // when the watched player dies, move to the killer
+static bool sg_bcFortressAlarm = true;  // auto-director cuts to a fortress that is about to fall
+static tConfItem< bool >  c83( "BROADCAST_NAME_TAGS_ALWAYS", sg_bcNamesAlways );
+static tConfItem< bool >  c84( "BROADCAST_CAPTURE_CUT", sg_bcCaptureCut );
+static tConfItem< bool >  c85( "BROADCAST_FOLLOW_ON_DEATH", sg_bcFollowOnDeath );
+static tConfItem< bool >  c86( "BROADCAST_DIRECTOR_FORTRESS_ALARM", sg_bcFortressAlarm );
+
+// v2.1: picture in picture sources (same "SHOT SUBJECT" format as the multiview tiles)
+static tString sg_bcPipSource( "TACTICAL" );                 // what the PiP shows
+static tString sg_bcPipSubject( "RIVAL" );                   // who a player shot put in the PiP follows
+static tString sg_bcPipCycle( "TACTICAL;CHASE RIVAL;POV TARGET;FORTRESS ZONE1;FORTRESS ZONE2;ACTION" );  // Shift+F7 steps through these
+static tString sg_bcPipSizes( "0.2 0.26 0.34" );             // sizes the PiP size key steps through
+static tConfItemLine      c87( "BROADCAST_PIP_SOURCE", sg_bcPipSource );
+static tConfItemLine      c88( "BROADCAST_PIP_SUBJECT", sg_bcPipSubject );
+static tConfItemLine      c89( "BROADCAST_PIP_CYCLE", sg_bcPipCycle );
+static tConfItemLine      c90( "BROADCAST_PIP_SIZES", sg_bcPipSizes );
+
+// v2.1: between rounds
+bool sg_bcIntermission = true;
+static bool sg_bcIntermissionStandings = true;
+static tString sg_bcIntermissionTitle( "" );    // empty: BROADCAST_TITLE
+static tString sg_bcIntermissionText( "" );     // an extra line (sponsor, socials, next match)
+static tString sg_bcIntermissionImage( "" );    // a picture file in the data or settings folder, e.g. textures/logo.png
+static tConfItem< bool >  c91( "BROADCAST_INTERMISSION", sg_bcIntermission );
+static tConfItem< bool >  c92( "BROADCAST_INTERMISSION_STANDINGS", sg_bcIntermissionStandings );
+static tConfItemLine      c93( "BROADCAST_INTERMISSION_TITLE", sg_bcIntermissionTitle );
+static tConfItemLine      c94( "BROADCAST_INTERMISSION_TEXT", sg_bcIntermissionText );
+static tConfItemLine      c95( "BROADCAST_INTERMISSION_IMAGE", sg_bcIntermissionImage );
+
+// v2.1: team view on a third monitor: a wide shot of every player of one team
+bool  sg_bcTeamView = false;
+int   sg_bcTvDisplay = -1;
+bool  sg_bcTvWindowed = false;
+float sg_bcTvFps = 15;
+static int   sg_bcTvTileWidth = 640;
+static int   sg_bcTvPerFrame = 1;
+static tString sg_bcTvShot( "HIGH" );
+static float sg_bcTvZoom = 1.5f;         // distance factor: wider than the program's shot
+static float sg_bcTvFov = 0;             // 0 = BROADCAST_FOV
+static bool  sg_bcTvTakeShot = true;     // taking a tile also takes its shot (else only the player)
+static int   sg_bcTvTeam = 0;            // which team is shown (in team order)
+static tConfItem< bool >  c96( "BROADCAST_TEAMVIEW", sg_bcTeamView );
+static tConfItem< int >   c97( "BROADCAST_TEAMVIEW_DISPLAY", sg_bcTvDisplay );
+static tConfItem< bool >  c98( "BROADCAST_TEAMVIEW_WINDOWED", sg_bcTvWindowed );
+static tConfItem< float > c99( "BROADCAST_TEAMVIEW_FPS", sg_bcTvFps );
+static tConfItem< int >   c100( "BROADCAST_TEAMVIEW_TILE_WIDTH", sg_bcTvTileWidth );
+static tConfItem< int >   c101( "BROADCAST_TEAMVIEW_TILES_PER_FRAME", sg_bcTvPerFrame );
+static tConfItemLine      c102( "BROADCAST_TEAMVIEW_SHOT", sg_bcTvShot );
+static tConfItem< float > c103( "BROADCAST_TEAMVIEW_ZOOM", sg_bcTvZoom );
+static tConfItem< float > c104( "BROADCAST_TEAMVIEW_FOV", sg_bcTvFov );
+static tConfItem< bool >  c105( "BROADCAST_TEAMVIEW_TAKE_SHOT", sg_bcTvTakeShot );
+static tConfItem< int >   c106( "BROADCAST_TEAMVIEW_TEAM", sg_bcTvTeam );
+static bool  sg_bcShiftPip = true;       // Shift + a shot key puts that shot in the PiP
+static tConfItem< bool >  c107( "BROADCAST_PIP_SHIFT_KEYS", sg_bcShiftPip );
+
 // ===========================================================================
 // small helpers
 // ===========================================================================
 
 static inline float Clamp( float v, float lo, float hi ){ return v < lo ? lo : ( v > hi ? hi : v ); }
+static Uint16 sg_keyMod = 0;   // modifier keys of the last key press
+static inline int KeyMod(){ return sg_keyMod | SDL_GetModState(); }
 static inline float Smoothstep( float t ){ t = Clamp( t, 0, 1 ); return t * t * ( 3 - 2 * t ); }
 static inline float Approach( float k, float dt ){ return k <= 0 ? 1 : 1 - std::exp( -k * dt ); }
 
@@ -616,6 +695,7 @@ struct FZone
     zShape * shape;
     eCoord pos;
     float r;
+    float rMax;            // largest radius seen this round (the zone shrinks when it collapses)
     Col col;
     eTeam * team;          // owner, 0 if not a fortress
     float conquest;        // 0..1, from the zone's spin (the server speeds it up while it is being taken)
@@ -628,6 +708,7 @@ static std::vector< std::pair< zShape *, eTeam * > > sg_zoneOwner;   // remember
 static bool sg_fortress = false;
 static std::vector< std::pair< zShape *, float > > sg_zonePeak;      // highest conquest seen, for the capture event
 static std::vector< std::pair< zShape *, float > > sg_zoneBase;      // slowest spin seen (the resting speed)
+static std::vector< std::pair< zShape *, float > > sg_zoneRMax;      // largest radius seen
 
 static eTeam * ZoneOwner( zShape * s )
 {
@@ -654,6 +735,13 @@ static void BuildZones()
         z.pos = circle ? eCoord( shape->Position() ) : eCoord( shape->findCenter() );
         z.r = circle ? shape->calcBoundSq() : std::sqrt( std::fabs( shape->calcBoundSq() ) );
         if( !( z.r > 0 ) ) continue;
+        {
+            float * rm = 0;
+            for( auto & b: sg_zoneRMax ) if( b.first == shape ) rm = &b.second;
+            if( !rm ) { sg_zoneRMax.push_back( std::make_pair( shape, z.r ) ); rm = &sg_zoneRMax.back().second; }
+            *rm = std::max( *rm, z.r );
+            z.rMax = *rm;
+        }
         z.col = Col( c.r_, c.g_, c.b_ );
         z.team = ZoneOwner( shape );
         if( !z.team )
@@ -807,6 +895,8 @@ struct Rig
     eCoord lastDir = eCoord( 0, 1 );
     int zone = 0;            // fortress shot: which fortress
     int fixed = -1;          // fixed shot: which camera (-1 = the operator's choice)
+    float zoomMul = 1;       // extra distance factor (team view: wider shots)
+    float fov = 0;           // lens override, 0 = BROADCAST_FOV
 };
 
 static Rig sg_main, sg_pipRig;
@@ -917,8 +1007,8 @@ static std::vector< Fixed > FixedShots()
 // stiffness: how fast the rig follows (per second), 0 = locked
 static bool DesiredPose( Rig & rig, Shot shot, Entry * t, float dt, Pose & out, float & stiffness )
 {
-    out.fov = sg_bcFov;
-    float zoom = sg_zoom[ shot ], lift = sg_lift[ shot ];
+    out.fov = rig.fov > 0 ? rig.fov : sg_bcFov;
+    float zoom = sg_zoom[ shot ] * ( rig.zoomMul > 0 ? rig.zoomMul : 1 ), lift = sg_lift[ shot ];
 
     // smoothed travel direction of the target (turns are 90 degrees; this makes cameras swing)
     if( t )
@@ -1110,24 +1200,42 @@ static bool DesiredPose( Rig & rig, Shot shot, Entry * t, float dt, Pose & out, 
     }
     case S_FORTRESS:
     {
-        // the fortress from the arena side, raised, framing the zone and the cycles fighting over it
         FZone * z = ZoneAt( rig.zone );
         if( !z ) return DesiredPose( rig, S_ACTION, t, dt, out, stiffness );
-        eCoord c = ArenaCenter();
-        eCoord in = Normalized( c - z->pos, eCoord( 0, 1 ) );     // from the zone towards the middle
-        float reach = z->r * 1.15f + 6;
-        eCoord lo = z->pos, hi = z->pos;
-        for( Entry const & e: sg_world )
-        {
-            if( !e.alive ) continue;
-            float d = ( e.pos - z->pos ).Norm();
-            if( d > z->r * 3.2f + 30 ) continue;
-            reach = std::max( reach, d + 6 );
-        }
+        // from the zone towards the other fortresses (or the arena middle): the side attackers come from
+        eCoord away( 0, 0 );
+        int others = 0;
+        for( FZone const & o: sg_zones ) if( &o != z && ( o.pos - z->pos ).NormSquared() > 1 ) { away = away + ( o.pos - z->pos ); ++others; }
+        eCoord in = others ? Normalized( away, eCoord( 0, 1 ) ) : Normalized( ( sg_haveBounds ? ArenaCenter() : eCoord( 0, 0 ) ) - z->pos, eCoord( 0, 1 ) );
         float vf = VerticalFov( out.fov );
-        float dist = reach / std::tan( vf * .5f ) * .95f * zoom;
-        float el = Clamp( 38 * sg_bcFortressHeight * lift, 12, 85 ) * M_PI / 180;
-        out.look = z->pos + in * ( reach * .18f );
+        float el;
+        float dist;
+        if( !sg_bcFortressFollow )
+        {
+            // a still, wide view of the whole base and its approaches: nothing moves but the cycles
+            float R = std::max( z->r, z->rMax );
+            float reach = R * 1.9f + 14;
+            dist = reach / std::tan( vf * .5f ) * zoom * Clamp( sg_bcFortressDistance, .2f, 10 );
+            el = Clamp( sg_bcFortressAngle * sg_bcFortressHeight * lift, 12, 89 ) * M_PI / 180;
+            out.look = z->pos + in * ( R * .3f );
+            stiffness = 3;
+        }
+        else
+        {
+            // v2.0: raised, framing the zone and the cycles fighting over it
+            float reach = z->r * 1.15f + 6;
+            for( Entry const & e: sg_world )
+            {
+                if( !e.alive ) continue;
+                float d = ( e.pos - z->pos ).Norm();
+                if( d > z->r * 3.2f + 30 ) continue;
+                reach = std::max( reach, d + 6 );
+            }
+            dist = reach / std::tan( vf * .5f ) * .95f * zoom;
+            el = Clamp( 38 * sg_bcFortressHeight * lift, 12, 85 ) * M_PI / 180;
+            out.look = z->pos + in * ( reach * .18f );
+            stiffness = 1.8f;
+        }
         out.lookZ = 0;
         out.eye = out.look + in * ( dist * std::cos( el ) );
         out.eyeZ = dist * std::sin( el );
@@ -1138,7 +1246,6 @@ static bool DesiredPose( Rig & rig, Shot shot, Entry * t, float dt, Pose & out, 
             float hz = ( out.eye - out.look ).Norm();
             out.eyeZ = std::sqrt( std::max( dist * dist - hz * hz, out.eyeZ * out.eyeZ ) );
         }
-        stiffness = 1.8f;
         return true;
     }
     default:
@@ -1196,6 +1303,7 @@ static double sg_manualUntil = 0;        // auto-director paused until
 static double sg_targetDeadSince = -1;
 static double sg_lowerThirdStart = -100;
 static bool   sg_active = false;         // cameras drove the main camera this frame
+static double sg_lastActiveTime = -1000;   // when the cameras last ran
 static float  sg_nativeFov = -1;
 
 // transition (glide between shot types)
@@ -1240,6 +1348,8 @@ struct Track { ePlayerNetID * p; gCycle * c; bool alive; double lastKill; };
 static std::vector< Track > sg_track;
 static int  sg_roundSerial = 0;
 static bool sg_roundDecided = false;
+static double sg_captureTime = -100;     // when a fortress last fell (real time)
+static bool sg_decidedByCapture = false; // the round was decided by a capture
 static eTeam * sg_winnerTeam = 0;
 static double sg_bannerStart = -100;
 static std::string sg_bannerText;
@@ -1318,6 +1428,9 @@ static void DetectRound()
         sg_zoneOwner.clear();
         sg_zonePeak.clear();
         sg_zoneBase.clear();
+        sg_zoneRMax.clear();
+        sg_captureTime = -100;
+        sg_decidedByCapture = false;
         sg_bannerStart = -100;      // last round's banner is over
         ++sg_roundSerial;
         Event ev;
@@ -1414,8 +1527,10 @@ static void DetectFortress()
             for( auto & pk: sg_zonePeak ) if( pk.first == o.shape && pk.second >= .97f ) otaken = true;
             if( !otaken ) more = true;
         }
+        sg_captureTime = Now();
         if( !sg_roundDecided && att && !more )
         {
+            sg_decidedByCapture = true;
             sg_roundDecided = true;
             sg_winnerTeam = att;
         }
@@ -1469,6 +1584,8 @@ static void SetShot( int shot, bool fromOperator )
     }
     if( !same )
     {
+        sg_main.zoomMul = 1;   // a team view take's wide lens ends with the shot
+        sg_main.fov = 0;
         // fixed cameras and the free camera are cut to; everything else glides if enabled
         if( shot == S_FIXED || sg_shot == S_FIXED || !sg_bcTransition ) { sg_pendingCut = true; sg_transStart = -1; }
         else StartTransition();
@@ -1598,6 +1715,9 @@ static void Director()
     Entry * cur = Find( sg_target );
     double held = now - sg_shotStart;
 
+    // a fortress just fell: keep the camera where it is (BROADCAST_CAPTURE_CUT 0)
+    if( !sg_bcCaptureCut && ( sg_decidedByCapture || now - sg_captureTime < 6 ) ) return;
+
     // round decided: hold on the winner
     if( sg_roundDecided )
     {
@@ -1628,7 +1748,7 @@ static void Director()
     }
 
     // fortress alarm: a fortress is being taken, go there
-    if( sg_fortress && sg_bcAutoShots )
+    if( sg_fortress && sg_bcAutoShots && sg_bcFortressAlarm )
     {
         static double lastAlarm = -100;
         int zi = MostThreatened();
@@ -1888,7 +2008,7 @@ static bool ObserverMode( ePlayer * lp )
     return true;
 }
 
-static void MultiviewFrame( eGrid * grid, float dt );
+static void PresentersFrame( eGrid * grid, float dt );
 
 void sg_BroadcastPreRender( eGrid * grid )
 {
@@ -1924,7 +2044,7 @@ void sg_BroadcastPreRender( eGrid * grid )
         sg_active = false;
         sg_main.have = false;
         sg_pendingCut = true;
-        MultiviewFrame( grid, dt );
+        PresentersFrame( grid, dt );
         return;
     }
     if( !sg_active )
@@ -1933,6 +2053,7 @@ void sg_BroadcastPreRender( eGrid * grid )
         sg_pendingCut = true;
     }
     sg_active = true;
+    sg_lastActiveTime = now;
 
     // target upkeep
     if( sg_bcAuto ) Director();
@@ -1943,7 +2064,7 @@ void sg_BroadcastPreRender( eGrid * grid )
         if( p ) SetTarget( p, false );
         t = Find( sg_target );
     }
-    else if( !t->alive && !sg_bcAuto )
+    else if( !t->alive && !sg_bcAuto && sg_bcFollowOnDeath && ( sg_bcCaptureCut || ( !sg_decidedByCapture && now - sg_captureTime > 6 ) ) )
     {
         // manual operation: after a moment, follow whoever killed them, else the next player
         if( sg_targetDeadSince < 0 ) sg_targetDeadSince = now;
@@ -1977,166 +2098,7 @@ void sg_BroadcastPreRender( eGrid * grid )
         else out = Lerp( sg_transFrom, out, Smoothstep( k ) );
     }
     Apply( cam, out, sg_main );
-    MultiviewFrame( grid, dt );
-}
-
-// ---------------------------------------------------------------------------
-// picture in picture
-// ---------------------------------------------------------------------------
-
-static eCamera * sg_pipCam = 0;
-static rViewport * sg_pipViewport = 0;
-static float sg_pipRect[ 4 ];   // x, y, w, h in pixels (top left origin)
-
-void sg_BroadcastNewRound()
-{
-    sg_pipRig.have = false;
-    sg_main.have = false;
-    sg_pendingCut = true;
-    sg_transStart = -1;
-}
-
-static void MultiviewEndRound();
-void sg_BroadcastEndRound()
-{
-    MultiviewEndRound();
-    if( sg_pipCam )
-    {
-        eCamera * c = sg_pipCam;
-        sg_pipCam = 0;
-        delete c;
-    }
-    if( sg_active )
-    {
-        ePlayer * lp = ePlayer::PlayerConfig( 0 );
-        if( lp && lp->cam ) lp->cam->SetBroadcastControlled( false );
-    }
-}
-
-static char const * PipName( int m )
-{
-    switch( m )
-    {
-    case 1: return "TACTICAL";
-    case 2: return "RIVAL";
-    case 3: return "POV";
-    default: return "OFF";
-    }
-}
-
-// default picture-in-picture rectangle: x, y (top left), w, h in pixels
-static void PipDefaultRect( float r[ 4 ] )
-{
-    float w = Clamp( sg_bcPipSize, .1f, .5f ) * sr_screenWidth;
-    float h = w * 9.0f / 16.0f;
-    float m = 24 * sg_ui;
-    float x = ( sg_bcPipCorner == 0 || sg_bcPipCorner == 2 ) ? m : sr_screenWidth - m - w;
-    float y = ( sg_bcPipCorner == 0 || sg_bcPipCorner == 1 ) ? m : sr_screenHeight - m - h;
-    // stay clear of the kill feed / score bug at the top
-    if( sg_bcPipCorner <= 1 ) y += 70 * sg_ui;
-    r[ 0 ] = x; r[ 1 ] = y; r[ 2 ] = w; r[ 3 ] = h;
-}
-
-void sg_BroadcastRenderPiP( eGrid * grid )
-{
-    static double last = -1;
-    double now = Now();
-    float dt = last < 0 ? 0 : Clamp( float( now - last ), 0, .1f );
-    last = now;
-
-    if( !sg_bcPip || !grid || !sr_glOut || sr_screenWidth <= 0 ) return;
-    ePlayer * lp = ePlayer::PlayerConfig( 0 );
-    if( !lp || !lp->cam ) return;
-    // PiP is an observer tool too
-    if( lp->netPlayer && lp->netPlayer->Object() && lp->netPlayer->Object()->Alive() ) return;
-
-    Entry * t = Find( sg_target );
-    Entry * subject = t;
-    Shot shot = S_TACTICAL;
-    if( sg_bcPip == 2 )
-    {
-        // the target's closest opponent, else the most interesting other player
-        subject = t && t->alive ? NearestEnemy( *t ) : 0;
-        if( !subject )
-        {
-            float bs = -1e9;
-            for( Entry & e: sg_world ) if( e.alive && &e != t ) { float s = Interest( e, now ); if( s > bs ) { bs = s; subject = &e; } }
-        }
-        if( !subject ) return;
-        shot = S_CHASE;
-    }
-    else if( sg_bcPip == 3 )
-    {
-        if( !t || !t->alive ) return;
-        shot = S_POV;
-    }
-    if( !subject && shot != S_TACTICAL ) return;
-
-    float r[ 4 ];
-    PipDefaultRect( r );
-    float x = r[ 0 ], y = r[ 1 ], w = r[ 2 ], h = r[ 3 ];
-    {
-        float px, py, k;
-        if( Placement( W_PIP, px, py, k ) ) { x = px * sr_screenWidth; y = py * sr_screenHeight; w *= k; h *= k; }
-    }
-    sg_widgetBox[ W_PIP ][ 0 ] = x; sg_widgetBox[ W_PIP ][ 1 ] = y; sg_widgetBox[ W_PIP ][ 2 ] = x + w; sg_widgetBox[ W_PIP ][ 3 ] = y + h;
-    sg_widgetDrawn[ W_PIP ] = true;
-    sg_pipRect[ 0 ] = x; sg_pipRect[ 1 ] = y; sg_pipRect[ 2 ] = w; sg_pipRect[ 3 ] = h;
-
-    if( !sg_pipViewport ) sg_pipViewport = new rViewport( 0, 0, 1, 1 );
-    *sg_pipViewport = rViewport( x / sr_screenWidth, 1 - ( y + h ) / sr_screenHeight, w / sr_screenWidth, h / sr_screenHeight );
-
-    if( !sg_pipCam )
-    {
-        sg_pipCam = new eCamera( grid, sg_pipViewport, lp->netPlayer, lp, CAMERA_FREE, false );
-        sg_pipRig.have = false;
-    }
-    if( subject && subject->c ) sg_pipCam->SetCenter( subject->c );
-    else if( t && t->c ) sg_pipCam->SetCenter( t->c );
-    else
-    {
-        for( Entry & e: sg_world ) if( e.c ) { sg_pipCam->SetCenter( e.c ); break; }
-    }
-    if( !sg_pipCam->Center() ) return;
-
-    Pose des;
-    float stiff = 0;
-    if( !DesiredPose( sg_pipRig, shot, subject, dt, des, stiff ) ) return;
-    des.fov = shot == S_TACTICAL ? sg_bcFov : des.fov;
-    Follow( sg_pipRig, des, stiff, dt, false );
-    Apply( sg_pipCam, sg_pipRig.cur, sg_pipRig );
-
-    // clear the PiP area, then draw the world from the PiP camera
-    sr_ResetRenderState( false );
-    glEnable( GL_SCISSOR_TEST );
-    glScissor( GLint( x ), GLint( sr_screenHeight - y - h ), GLsizei( w ), GLsizei( h ) );
-    glClearColor( 0, 0, 0, 1 );
-    glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
-    sg_pipViewport->Select();
-    glMatrixMode( GL_PROJECTION );
-    glPushMatrix();
-    glMatrixMode( GL_MODELVIEW );
-    glPushMatrix();
-    sg_pipCam->Render();
-    glMatrixMode( GL_MODELVIEW );
-    glPopMatrix();
-    glMatrixMode( GL_PROJECTION );
-    glPopMatrix();
-    glMatrixMode( GL_MODELVIEW );
-    glDisable( GL_SCISSOR_TEST );
-    sr_ResetRenderState( true );
-
-    // frame and label
-    Begin2D();
-    Col frame = subject ? Lift( subject->col ) : C_ACCENT;
-    frame.Set();
-    Frame( x - 2 * sg_ui, y - 2 * sg_ui, w + 4 * sg_ui, h + 4 * sg_ui, 2 * sg_ui );
-    std::string label = shot == S_TACTICAL ? std::string( "MAP" ) : Upper( PName( subject->p ) );
-    float lp_ = 15 * sg_ui;
-    float lw = TextW( label, lp_ ) + 16 * sg_ui;
-    C_PANEL.Set();
-    Rect( x, y + h - 24 * sg_ui, lw, 24 * sg_ui );
-    Text( label, lp_, x + 8 * sg_ui, y + h - 20 * sg_ui, C_TEXT );
+    PresentersFrame( grid, dt );
 }
 
 // ===========================================================================
@@ -2158,6 +2120,17 @@ struct Tile
     double lastRender = -100;
 };
 static Tile sg_tiles[ 9 ];
+
+// our extra cameras are flagged as main cameras (so name tags render in them), but they were
+// registered as sub cameras: the flag decides which list the destructor removes them from
+static void DeleteCam( eCamera *& cam )
+{
+    if( !cam ) return;
+    eCamera * c = cam;
+    cam = 0;
+    c->SetCameraMain( false );
+    delete c;
+}
 static int sg_lastTake = -1;
 static float sg_mvTw = 0, sg_mvTh = 0;
 
@@ -2316,7 +2289,7 @@ static void MultiviewEndRound()
 {
     for( Tile & t: sg_tiles )
     {
-        if( t.cam ) { eCamera * c = t.cam; t.cam = 0; delete c; }
+        DeleteCam( t.cam );
         t.rig.have = false;
         t.subject = 0;
     }
@@ -2358,15 +2331,77 @@ static void DrawTileLabel( Tile const & t, int i, float x, float y, float w, flo
     }
 }
 
-static void MultiviewFrame( eGrid * grid, float dt )
+// draws one camera into the bottom left of the back buffer, then the label, and copies it
+// into a presenter window's canvas at ox, oy (canvas pixels, bottom-up)
+static void RenderTileToCanvas( int view, eGrid * grid, ePlayer * lp, eCamera *& cam, rViewport *& vp, Rig & rig,
+                                Entry * subject, float tw, float th, int ox, int oy, int cw,
+                                std::function< void( float, float, float, float ) > const & label )
+{
+    if( !vp ) vp = new rViewport( 0, 0, 1, 1 );
+    *vp = rViewport( 0, 0, tw / sr_screenWidth, th / sr_screenHeight );
+    if( !cam )
+    {
+        cam = new eCamera( grid, vp, lp->netPlayer, lp, CAMERA_FREE, false );
+        cam->SetCameraMain( true );   // name tags render in it
+    }
+    if( subject && subject->c ) cam->SetCenter( subject->c );
+    else for( Entry & e: sg_world ) if( e.c ) { cam->SetCenter( e.c ); break; }
+    if( !cam->Center() ) return;
+    Apply( cam, rig.cur, rig );
+
+    sr_ResetRenderState( false );
+    glEnable( GL_SCISSOR_TEST );
+    glScissor( 0, 0, GLsizei( tw ), GLsizei( th ) );
+    glClearColor( 0, 0, 0, 1 );
+    glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+    vp->Select();
+    glMatrixMode( GL_PROJECTION );
+    glPushMatrix();
+    glMatrixMode( GL_MODELVIEW );
+    glPushMatrix();
+    cam->Render();
+    glMatrixMode( GL_MODELVIEW );
+    glPopMatrix();
+    glMatrixMode( GL_PROJECTION );
+    glPopMatrix();
+    glMatrixMode( GL_MODELVIEW );
+    sr_ResetRenderState( true );
+    Begin2D();
+    glEnable( GL_SCISSOR_TEST );
+    glScissor( 0, 0, GLsizei( tw ), GLsizei( th ) );
+    label( 0, sr_screenHeight - th, tw, th );
+    glDisable( GL_SCISSOR_TEST );
+
+    glFinish();
+    glPixelStorei( GL_PACK_ALIGNMENT, 1 );
+    glPixelStorei( GL_PACK_ROW_LENGTH, cw );
+    unsigned char * canvas = gmv::LockCanvas( view );
+    if( canvas ) glReadPixels( 0, 0, GLsizei( tw ), GLsizei( th ), GL_RGBA, GL_UNSIGNED_BYTE, canvas + ( size_t( oy ) * cw + ox ) * 4 );
+    gmv::UnlockCanvas( view, ox, oy, int( tw ), int( th ) );
+    glPixelStorei( GL_PACK_ROW_LENGTH, 0 );
+    glPixelStorei( GL_PACK_ALIGNMENT, 4 );
+}
+
+// living players, most interesting first
+static std::vector< Entry * > HotList( double now )
+{
+    std::vector< std::pair< float, Entry * > > scored;
+    for( Entry & e: sg_world ) if( e.alive ) scored.push_back( std::make_pair( Interest( e, now ), &e ) );
+    std::stable_sort( scored.begin(), scored.end(), []( std::pair< float, Entry * > const & a, std::pair< float, Entry * > const & b ){ return a.first > b.first; } );
+    std::vector< Entry * > hot;
+    for( auto & p: scored ) hot.push_back( p.second );
+    return hot;
+}
+
+static bool MultiviewFrame( eGrid * grid, float dt )
 {
     // window
-    if( gmv::Stale() ) gmv::Close();
+    if( gmv::Stale( gmv::VIEW_MULTI ) ) gmv::Close( gmv::VIEW_MULTI );
     static double retry = 0;
     double now = Now();
-    if( sg_bcMultiview && !gmv::IsOpen() && now > retry )
+    if( sg_bcMultiview && !gmv::IsOpen( gmv::VIEW_MULTI ) && now > retry )
     {
-        if( !gmv::Open( sg_bcMvDisplay, sg_bcMvWindowed ) )
+        if( !gmv::Open( gmv::VIEW_MULTI, sg_bcMvDisplay, sg_bcMvWindowed, "Armagetron Broadcast - Multiview" ) )
         {
             retry = now + 3;
             static bool told = false;
@@ -2374,20 +2409,19 @@ static void MultiviewFrame( eGrid * grid, float dt )
         }
         else for( Tile & t: sg_tiles ) t.lastRender = -100;
     }
-    if( !sg_bcMultiview && gmv::IsOpen() ) gmv::Close();
-    gmv::Update();
-    if( !gmv::IsOpen() || !grid || !sr_glOut ) return;
+    if( !sg_bcMultiview && gmv::IsOpen( gmv::VIEW_MULTI ) ) gmv::Close( gmv::VIEW_MULTI );
+    if( !gmv::IsOpen( gmv::VIEW_MULTI ) || !grid || !sr_glOut ) return false;
 
     ePlayer * lp = ePlayer::PlayerConfig( 0 );
-    if( !lp || !lp->cam || !ObserverMode( lp ) ) return;    // observers only
+    if( !lp || !lp->cam || !ObserverMode( lp ) ) return false;    // observers only
 
     // tile size and canvas
     float tw = std::min( float( std::max( 160, sg_bcMvTileWidth ) ), float( sr_screenWidth ) );
     float th = std::floor( tw * 9 / 16 );
     if( th > sr_screenHeight ) { th = float( sr_screenHeight ); tw = std::floor( th * 16 / 9 ); }
     tw = std::floor( tw / 2 ) * 2; th = std::floor( th / 2 ) * 2;
-    if( tw < 32 || th < 18 ) return;
-    if( tw != sg_mvTw || th != sg_mvTh ) { sg_mvTw = tw; sg_mvTh = th; gmv::SetCanvasSize( int( tw ) * 3, int( th ) * 3 ); }
+    if( tw < 32 || th < 18 ) return false;
+    if( tw != sg_mvTw || th != sg_mvTh ) { sg_mvTw = tw; sg_mvTh = th; gmv::SetCanvasSize( gmv::VIEW_MULTI, int( tw ) * 3, int( th ) * 3 ); }
     int cw = int( tw ) * 3;
 
     // specs
@@ -2395,13 +2429,7 @@ static void MultiviewFrame( eGrid * grid, float dt )
         if( !( sg_tiles[ i ].spec == sg_bcMvTile[ i ] ) ) { sg_tiles[ i ].spec = sg_bcMvTile[ i ]; ParseTile( sg_tiles[ i ] ); sg_tiles[ i ].rig.have = false; }
 
     // who is hot
-    std::vector< Entry * > hot;
-    for( Entry & e: sg_world ) if( e.alive ) hot.push_back( &e );
-    std::vector< std::pair< float, Entry * > > scored;
-    for( Entry * e: hot ) scored.push_back( std::make_pair( Interest( *e, now ), e ) );
-    std::stable_sort( scored.begin(), scored.end(), []( std::pair< float, Entry * > const & a, std::pair< float, Entry * > const & b ){ return a.first > b.first; } );
-    hot.clear();
-    for( auto & p: scored ) hot.push_back( p.second );
+    std::vector< Entry * > hot = HotList( now );
 
     // every tile's camera moves every frame (smooth), only some are drawn
     for( Tile & t: sg_tiles )
@@ -2432,55 +2460,646 @@ static void MultiviewFrame( eGrid * grid, float dt )
         t.lastRender = now;
         any = true;
 
-        if( !t.vp ) t.vp = new rViewport( 0, 0, 1, 1 );
-        *t.vp = rViewport( 0, 0, tw / sr_screenWidth, th / sr_screenHeight );
-        if( !t.cam ) t.cam = new eCamera( grid, t.vp, lp->netPlayer, lp, CAMERA_FREE, false );
         Entry * se = Find( t.subject );
-        if( se && se->c ) t.cam->SetCenter( se->c );
-        else
-        {
-            Entry * tg = Find( sg_target );
-            if( tg && tg->c ) t.cam->SetCenter( tg->c );
-            else for( Entry & e: sg_world ) if( e.c ) { t.cam->SetCenter( e.c ); break; }
-        }
-        if( !t.cam->Center() ) continue;
-        Apply( t.cam, t.rig.cur, t.rig );
-
-        sr_ResetRenderState( false );
-        glEnable( GL_SCISSOR_TEST );
-        glScissor( 0, 0, GLsizei( tw ), GLsizei( th ) );
-        glClearColor( 0, 0, 0, 1 );
-        glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
-        t.vp->Select();
-        glMatrixMode( GL_PROJECTION );
-        glPushMatrix();
-        glMatrixMode( GL_MODELVIEW );
-        glPushMatrix();
-        t.cam->Render();
-        glMatrixMode( GL_MODELVIEW );
-        glPopMatrix();
-        glMatrixMode( GL_PROJECTION );
-        glPopMatrix();
-        glMatrixMode( GL_MODELVIEW );
-        sr_ResetRenderState( true );
-        Begin2D();
-        glEnable( GL_SCISSOR_TEST );
-        glScissor( 0, 0, GLsizei( tw ), GLsizei( th ) );
-        DrawTileLabel( t, pick, 0, sr_screenHeight - th, tw, th );
-        glDisable( GL_SCISSOR_TEST );
-
-        // into the canvas: column, row from the top; the canvas is bottom-up
+        if( !se || !se->c ) se = Find( sg_target );
         int col = pick % 3, row = pick / 3;
         int ox = col * int( tw ), oy = ( 2 - row ) * int( th );
-        glFinish();
-        glPixelStorei( GL_PACK_ALIGNMENT, 1 );
-        glPixelStorei( GL_PACK_ROW_LENGTH, cw );
-        unsigned char * canvas = gmv::LockCanvas();
-        if( canvas ) glReadPixels( 0, 0, GLsizei( tw ), GLsizei( th ), GL_RGBA, GL_UNSIGNED_BYTE, canvas + ( size_t( oy ) * cw + ox ) * 4 );
-        gmv::UnlockCanvas( ox, oy, int( tw ), int( th ) );
-        glPixelStorei( GL_PACK_ROW_LENGTH, 0 );
-        glPixelStorei( GL_PACK_ALIGNMENT, 4 );
+        RenderTileToCanvas( gmv::VIEW_MULTI, grid, lp, t.cam, t.vp, t.rig, se, tw, th, ox, oy, cw,
+                            [ & ]( float x, float y, float w, float h ){ DrawTileLabel( t, pick, x, y, w, h ); } );
     }
+    return any;
+}
+
+// ===========================================================================
+// picture in picture: any shot, any subject, or a multiview tile
+// ===========================================================================
+
+static eCamera * sg_pipCam = 0;
+static rViewport * sg_pipViewport = 0;
+static float sg_pipRect[ 4 ];   // x, y, w, h in pixels (top left origin)
+static Tile sg_pipTile;         // the parsed BROADCAST_PIP_SOURCE (its camera lives in sg_pipRig)
+static int sg_pipFromTile = -1; // the source is multiview tile n (0-8)
+
+// the setting word for each shot
+static char const * const sg_shotTokens[ S_COUNT ] = { "CHASE", "HIGH", "POV", "TRACKING", "ORBIT", "DUEL", "ACTION", "TACTICAL", "FIXED", "FREE", "FORTRESS" };
+
+static void PipParse()
+{
+    // v2.0 profiles: BROADCAST_PIP 2 = rival chase, 3 = target POV
+    if( sg_bcPip == 2 ) sg_bcPipSource = "CHASE RIVAL";
+    if( sg_bcPip == 3 ) sg_bcPipSource = "POV TARGET";
+    if( sg_bcPip > 1 ) sg_bcPip = 1;
+    std::string src = Upper( std::string( sg_bcPipSource.c_str() ) );
+    size_t b = src.find_first_not_of( ' ' );
+    src = b == std::string::npos ? std::string() : src.substr( b );
+    int tile = -1;
+    tString spec = sg_bcPipSource;
+    if( src.compare( 0, 4, "TILE" ) == 0 )
+    {
+        tile = atoi( src.c_str() + 4 ) - 1;
+        if( tile < 0 || tile > 8 ) tile = 0;
+        spec = sg_bcMvTile[ tile ];
+    }
+    if( src.empty() ) spec = "TACTICAL";
+    if( !( sg_pipTile.spec == spec ) || tile != sg_pipFromTile )
+    {
+        sg_pipTile.spec = spec;
+        ParseTile( sg_pipTile );
+        sg_pipFromTile = tile;
+        sg_pipTile.subject = 0;
+        sg_pipRig.have = false;
+    }
+}
+
+static std::string PipLabel()
+{
+    PipParse();
+    std::string l = TileShotName( sg_pipTile );
+    if( sg_pipFromTile >= 0 ) l = "TILE " + std::to_string( sg_pipFromTile + 1 ) + "  " + l;
+    return l;
+}
+
+static void PipSet( std::string const & spec )
+{
+    sg_bcPipSource = spec.c_str();
+    sg_bcPip = 1;
+    PipParse();
+    Flash( "PIP  " + PipLabel() );
+}
+
+// the subject rule a player shot in the PiP should use
+static std::string PipSubjectRule()
+{
+    PipParse();
+    if( sg_pipFromTile < 0 && ShotNeedsSubject( sg_pipTile.shot ) )
+    {
+        std::string r = sg_pipTile.rule;
+        if( r == "TARGET" || r == "RIVAL" || r == "LEADER" ) return r;
+        return r + std::to_string( sg_pipTile.ruleN );
+    }
+    std::string r( sg_bcPipSubject.c_str() );
+    return r.empty() ? std::string( "RIVAL" ) : r;
+}
+
+// puts a shot in the PiP (and turns it on); the same shot again turns the PiP off
+static void PipShot( int shot )
+{
+    if( shot < 0 || shot >= S_COUNT || shot == S_FREE ) return;
+    PipParse();
+    bool on = sg_bcPip != 0;
+    bool same = on && sg_pipFromTile < 0 && sg_pipTile.shot == shot;
+    std::string spec = sg_shotTokens[ shot ];
+    if( shot == S_FORTRESS )
+    {
+        if( !sg_fortress ) { Flash( "NO FORTRESS IN THIS ARENA" ); return; }
+        int n = int( sg_zones.size() );
+        int z = same && sg_pipTile.rule == "ZONE" ? sg_pipTile.ruleN % n : MostThreatened();
+        spec += " ZONE" + std::to_string( z + 1 );
+    }
+    else if( shot == S_FIXED )
+    {
+        int n = std::max( 1, int( FixedShots().size() ) );
+        int c = same && sg_pipTile.rule == "CAM" ? sg_pipTile.ruleN % n : 0;
+        spec += " CAM" + std::to_string( c + 1 );
+    }
+    else
+    {
+        if( same ) { sg_bcPip = 0; Flash( "PIP OFF" ); return; }
+        if( ShotNeedsSubject( shot ) ) spec += " " + PipSubjectRule();
+    }
+    PipSet( spec );
+}
+
+// mirrors multiview tile i in the PiP
+static void PipTile( int i )
+{
+    if( i < 0 || i > 8 ) return;
+    PipParse();
+    if( sg_bcPip && sg_pipFromTile == i ) { sg_bcPip = 0; Flash( "PIP OFF" ); return; }
+    PipSet( "TILE " + std::to_string( i + 1 ) );
+    if( sg_tiles[ i ].rig.have ) { sg_pipRig = sg_tiles[ i ].rig; sg_pipTile.subject = sg_tiles[ i ].subject; sg_pipTile.subjectSince = sg_tiles[ i ].subjectSince; }
+}
+
+// the PiP follows the next / previous player
+static void PipPlayer( int d )
+{
+    PipParse();
+    if( sg_world.empty() ) return;
+    ePlayerNetID * cur = sg_pipTile.subject ? sg_pipTile.subject : sg_target;
+    int n = int( sg_world.size() ), at = -1;
+    for( int i = 0; i < n; ++i ) if( sg_world[ i ].p == cur ) at = i;
+    Entry * pick = 0;
+    for( int k = 1; k <= n && !pick; ++k )
+    {
+        int i = ( ( at < 0 ? ( d > 0 ? -1 : 0 ) : at ) + d * k + n * 4 ) % n;
+        if( sg_world[ i ].alive ) pick = &sg_world[ i ];
+    }
+    if( !pick ) return;
+    int shot = sg_pipFromTile < 0 && ShotNeedsSubject( sg_pipTile.shot ) ? sg_pipTile.shot : S_CHASE;
+    PipSet( std::string( sg_shotTokens[ shot ] ) + " SLOT" + std::to_string( pick->slot ) );
+}
+
+static std::vector< std::string > SplitList( tString const & list )
+{
+    std::vector< std::string > out;
+    std::string cur;
+    for( char const * c = list.c_str(); ; ++c )
+    {
+        if( !*c || *c == ';' || *c == ',' )
+        {
+            size_t b = cur.find_first_not_of( ' ' ), e = cur.find_last_not_of( ' ' );
+            if( b != std::string::npos ) out.push_back( cur.substr( b, e - b + 1 ) );
+            cur.clear();
+            if( !*c ) break;
+        }
+        else cur += *c;
+    }
+    return out;
+}
+
+// steps through BROADCAST_PIP_CYCLE
+static void PipCycle( int d )
+{
+    std::vector< std::string > list = SplitList( sg_bcPipCycle );
+    if( list.empty() ) return;
+    std::string cur = Upper( std::string( sg_bcPipSource.c_str() ) );
+    int n = int( list.size() ), at = -1;
+    for( int i = 0; i < n; ++i ) if( Upper( list[ i ] ) == cur ) at = i;
+    int next = sg_bcPip ? ( ( at < 0 ? ( d > 0 ? -1 : 0 ) : at ) + d + n ) % n : ( at < 0 ? 0 : at );
+    PipSet( list[ next ] );
+}
+
+static void PipToggle()
+{
+    if( KeyMod() & KMOD_SHIFT ) { PipCycle( 1 ); return; }
+    sg_bcPip = sg_bcPip ? 0 : 1;
+    sg_pipRig.have = false;
+    Flash( sg_bcPip ? "PIP ON  " + PipLabel() : std::string( "PIP OFF" ) );
+}
+
+static void PipSize()
+{
+    std::istringstream in( sg_bcPipSizes.c_str() );
+    std::vector< float > sizes;
+    float v;
+    while( in >> v ) if( v > .05f && v < .9f ) sizes.push_back( v );
+    if( sizes.empty() ) sizes = { .2f, .26f, .34f };
+    float next = sizes[ 0 ];
+    for( float s: sizes ) if( s > sg_bcPipSize + .005f ) { next = s; break; }
+    sg_bcPipSize = next;
+    Flash( "PIP SIZE " + std::to_string( int( next * 100 + .5f ) ) + "% OF THE SCREEN WIDTH" );
+}
+
+// the PiP's camera goes on air and the program's camera goes into the PiP
+static void PipSwap()
+{
+    if( !sg_bcPip ) { Flash( "PIP IS OFF" ); return; }
+    if( !sg_active ) { Flash( "CAMERAS ARE NOT ON AIR" ); return; }
+    PipParse();
+    Entry * tg = Find( sg_target );
+    std::string prog = sg_shotTokens[ sg_shot ];
+    if( sg_shot == S_FORTRESS ) prog += " ZONE" + std::to_string( sg_main.zone + 1 );
+    else if( sg_shot == S_FIXED ) prog += " CAM" + std::to_string( sg_fixedIndex + 1 );
+    else if( ShotNeedsSubject( sg_shot ) && tg ) prog += " SLOT" + std::to_string( tg->slot );
+    if( sg_shot == S_FREE ) prog = "TACTICAL";
+    Rig progRig = sg_main;
+
+    int shot = sg_pipTile.shot;
+    ePlayerNetID * subject = sg_pipTile.subject;
+    Rig pipRig = sg_pipRig;
+    if( subject && Find( subject ) ) SetTarget( subject, true );
+    SetShot( shot, true );
+    if( shot == S_FORTRESS ) sg_main.zone = pipRig.zone;
+    if( shot == S_FIXED && pipRig.fixed >= 0 ) sg_fixedIndex = pipRig.fixed;
+    if( pipRig.have )
+    {
+        sg_main = pipRig;
+        sg_main.fixed = -1;
+        sg_pendingCut = false;
+        sg_transStart = -1;
+    }
+    PipSet( prog );
+    sg_pipRig = progRig;
+    Flash( "SWAP: PROGRAM " + std::string( sg_shotNames[ sg_shot ] ) + ",  PIP " + PipLabel() );
+}
+
+// default picture-in-picture rectangle: x, y (top left), w, h in pixels
+static void PipDefaultRect( float r[ 4 ] )
+{
+    float w = Clamp( sg_bcPipSize, .1f, .5f ) * sr_screenWidth;
+    float h = w * 9.0f / 16.0f;
+    float m = 24 * sg_ui;
+    float x = ( sg_bcPipCorner == 0 || sg_bcPipCorner == 2 ) ? m : sr_screenWidth - m - w;
+    float y = ( sg_bcPipCorner == 0 || sg_bcPipCorner == 1 ) ? m : sr_screenHeight - m - h;
+    // stay clear of the kill feed / score bug at the top
+    if( sg_bcPipCorner <= 1 ) y += 70 * sg_ui;
+    r[ 0 ] = x; r[ 1 ] = y; r[ 2 ] = w; r[ 3 ] = h;
+}
+
+void sg_BroadcastRenderPiP( eGrid * grid )
+{
+    static double last = -1;
+    double now = Now();
+    float dt = last < 0 ? 0 : Clamp( float( now - last ), 0, .1f );
+    last = now;
+
+    if( !sg_bcPip || !grid || !sr_glOut || sr_screenWidth <= 0 ) return;
+    ePlayer * lp = ePlayer::PlayerConfig( 0 );
+    if( !lp || !lp->cam ) return;
+    // PiP is an observer tool too
+    if( lp->netPlayer && lp->netPlayer->Object() && lp->netPlayer->Object()->Alive() ) return;
+
+    PipParse();
+    std::vector< Entry * > hot = HotList( now );
+    ePlayerNetID * want = ResolveSubject( sg_pipTile, hot, now );
+    if( want != sg_pipTile.subject ) { sg_pipTile.subject = want; sg_pipTile.subjectSince = now; sg_pipTile.deadSince = -1; sg_pipRig.have = false; }
+    Entry * subject = Find( sg_pipTile.subject );
+    if( subject && subject->alive ) sg_pipTile.deadSince = -1;
+    Shot shot = Shot( sg_pipTile.shot );
+    sg_pipRig.fixed = sg_pipTile.rig.fixed;
+    if( shot == S_FORTRESS ) sg_pipRig.zone = sg_pipTile.rule == "ZONE" ? sg_pipTile.rig.zone : MostThreatened();
+    if( ShotNeedsSubject( shot ) && !subject ) shot = S_TACTICAL;
+    Entry * t = Find( sg_target );
+
+    float r[ 4 ];
+    PipDefaultRect( r );
+    float x = r[ 0 ], y = r[ 1 ], w = r[ 2 ], h = r[ 3 ];
+    {
+        float px, py, k;
+        if( Placement( W_PIP, px, py, k ) ) { x = px * sr_screenWidth; y = py * sr_screenHeight; w *= k; h *= k; }
+    }
+    sg_widgetBox[ W_PIP ][ 0 ] = x; sg_widgetBox[ W_PIP ][ 1 ] = y; sg_widgetBox[ W_PIP ][ 2 ] = x + w; sg_widgetBox[ W_PIP ][ 3 ] = y + h;
+    sg_widgetDrawn[ W_PIP ] = true;
+    sg_pipRect[ 0 ] = x; sg_pipRect[ 1 ] = y; sg_pipRect[ 2 ] = w; sg_pipRect[ 3 ] = h;
+
+    if( !sg_pipViewport ) sg_pipViewport = new rViewport( 0, 0, 1, 1 );
+    *sg_pipViewport = rViewport( x / sr_screenWidth, 1 - ( y + h ) / sr_screenHeight, w / sr_screenWidth, h / sr_screenHeight );
+
+    if( !sg_pipCam )
+    {
+        sg_pipCam = new eCamera( grid, sg_pipViewport, lp->netPlayer, lp, CAMERA_FREE, false );
+        sg_pipCam->SetCameraMain( true );   // name tags render in it
+        sg_pipRig.have = false;
+    }
+    if( subject && subject->c ) sg_pipCam->SetCenter( subject->c );
+    else if( t && t->c ) sg_pipCam->SetCenter( t->c );
+    else
+    {
+        for( Entry & e: sg_world ) if( e.c ) { sg_pipCam->SetCenter( e.c ); break; }
+    }
+    if( !sg_pipCam->Center() ) return;
+
+    Pose des;
+    float stiff = 0;
+    if( !DesiredPose( sg_pipRig, shot, ShotNeedsSubject( shot ) ? subject : t, dt, des, stiff ) )
+        if( !DesiredPose( sg_pipRig, S_TACTICAL, t, dt, des, stiff ) ) return;
+    Follow( sg_pipRig, des, stiff, dt, !sg_pipRig.have );
+    Apply( sg_pipCam, sg_pipRig.cur, sg_pipRig );
+
+    // clear the PiP area, then draw the world from the PiP camera
+    sr_ResetRenderState( false );
+    glEnable( GL_SCISSOR_TEST );
+    glScissor( GLint( x ), GLint( sr_screenHeight - y - h ), GLsizei( w ), GLsizei( h ) );
+    glClearColor( 0, 0, 0, 1 );
+    glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+    sg_pipViewport->Select();
+    glMatrixMode( GL_PROJECTION );
+    glPushMatrix();
+    glMatrixMode( GL_MODELVIEW );
+    glPushMatrix();
+    sg_pipCam->Render();
+    glMatrixMode( GL_MODELVIEW );
+    glPopMatrix();
+    glMatrixMode( GL_PROJECTION );
+    glPopMatrix();
+    glMatrixMode( GL_MODELVIEW );
+    glDisable( GL_SCISSOR_TEST );
+    sr_ResetRenderState( true );
+
+    // frame and label
+    Begin2D();
+    bool player = ShotNeedsSubject( shot ) && subject;
+    Col frame = player ? Lift( sg_teamGame && subject->team ? TeamCol( subject->team ) : subject->col ) : C_ACCENT;
+    frame.Set();
+    Frame( x - 2 * sg_ui, y - 2 * sg_ui, w + 4 * sg_ui, h + 4 * sg_ui, 2 * sg_ui );
+    std::string label = player ? Upper( PName( subject->p ) ) + "  " + sg_shotNames[ shot ] : TileShotName( sg_pipTile );
+    if( shot == S_TACTICAL && sg_pipTile.shot != S_TACTICAL ) label = "MAP";
+    float lp_ = 15 * sg_ui;
+    float lw = TextW( label, lp_ ) + 16 * sg_ui;
+    C_PANEL.Set();
+    Rect( x, y + h - 24 * sg_ui, lw, 24 * sg_ui );
+    Text( label, lp_, x + 8 * sg_ui, y + h - 20 * sg_ui, C_TEXT );
+}
+
+// ===========================================================================
+// team view: a wide shot of every player of one team, on a third monitor
+// ===========================================================================
+
+struct TvTile
+{
+    Rig rig;
+    eCamera * cam = 0;
+    rViewport * vp = 0;
+    ePlayerNetID * p = 0;
+    double lastRender = -100;
+};
+static TvTile sg_tv[ 9 ];
+static float sg_tvTw = 0, sg_tvTh = 0;
+static int sg_tvHead = 0, sg_tvRows = 2;
+static eTeam * sg_tvTeamShown = 0;
+static double sg_tvHeadDrawn = -100;
+
+static std::vector< eTeam * > ActiveTeams()
+{
+    std::vector< eTeam * > out;
+    for( int i = 0; i < eTeam::teams.Len(); ++i ) if( eTeam::teams( i )->NumPlayers() > 0 ) out.push_back( eTeam::teams( i ) );
+    // the game keeps its teams sorted by score; the team view wants an order that stays put
+    std::stable_sort( out.begin(), out.end(), []( eTeam * a, eTeam * b ){ return TeamName( a ) < TeamName( b ); } );
+    return out;
+}
+
+static eTeam * TvTeam()
+{
+    std::vector< eTeam * > teams = ActiveTeams();
+    if( teams.empty() ) return 0;
+    int n = int( teams.size() );
+    return teams[ ( sg_bcTvTeam % n + n ) % n ];
+}
+
+// the shown team's players in slot order (FFA: everybody)
+static std::vector< Entry * > TvPlayers()
+{
+    std::vector< Entry * > out;
+    eTeam * team = TvTeam();
+    for( Entry & e: sg_world ) if( !sg_teamGame || e.team == team ) out.push_back( &e );
+    if( out.size() > 9 ) out.resize( 9 );
+    return out;
+}
+
+static int TvShot()
+{
+    std::istringstream in( sg_bcTvShot.c_str() );
+    std::string w;
+    in >> w;
+    int s = ShotByName( w );
+    return s < 0 || !ShotNeedsSubject( s ) ? S_HIGH : s;
+}
+
+static void TvNextTeam( int d )
+{
+    std::vector< eTeam * > teams = ActiveTeams();
+    int n = std::max( 1, int( teams.size() ) );
+    sg_bcTvTeam = ( ( sg_bcTvTeam + d ) % n + n ) % n;
+    eTeam * t = TvTeam();
+    Flash( "TEAM VIEW: " + ( t ? Upper( TeamName( t ) ) : std::string( "-" ) ) );
+}
+
+// takes player i of the team view: that player, with the team view's wide shot
+static void TakeTv( int i )
+{
+    if( i < 0 || i > 8 ) return;
+    if( !sg_active ) { Flash( "CAMERAS ARE NOT ON AIR" ); return; }
+    std::vector< Entry * > players = TvPlayers();
+    if( i >= int( players.size() ) ) { Flash( "TEAM VIEW: NO PLAYER " + std::to_string( i + 1 ) ); return; }
+    Entry * e = players[ i ];
+    SetTarget( e->p, true );
+    if( sg_bcTvTakeShot )
+    {
+        SetShot( TvShot(), true );
+        TvTile & tv = sg_tv[ i ];
+        if( tv.p == e->p && tv.rig.have )
+        {
+            sg_main = tv.rig;   // a clean cut to exactly that picture, wide lens included
+            sg_main.fixed = -1;
+            sg_pendingCut = false;
+            sg_transStart = -1;
+        }
+        else
+        {
+            sg_main.zoomMul = sg_bcTvZoom;
+            sg_main.fov = sg_bcTvFov;
+        }
+    }
+    Flash( "TEAM VIEW " + std::to_string( i + 1 ) + "  " + Upper( PName( e->p ) ) );
+}
+
+static void DrawTvLabel( int i, Entry * e, float x, float y, float w, float h )
+{
+    float k = h / 360.0f;
+    bool air = e && sg_active && e->p == sg_target;
+    ( air ? C_RED : Col( .05f, .06f, .08f, .9f ) ).Set();
+    Rect( x, y, 46 * k, 40 * k );
+    Text( std::to_string( i + 1 ), 30 * k, x + 23 * k, y + 5 * k, C_TEXT, 1 );
+    std::string line = e ? Upper( PName( e->p ) ) : std::string( "NO PLAYER" );
+    if( e && !e->alive ) line += "  DEREZZED";
+    float lw = TextW( line, 19 * k ) + 20 * k;
+    C_PANEL.Set();
+    Rect( x + 46 * k, y, lw, 40 * k );
+    if( e )
+    {
+        Lift( sg_teamGame && e->team ? TeamCol( e->team ) : e->col ).Set();
+        Rect( x + 46 * k, y + 36 * k, lw, 4 * k );
+    }
+    Text( line, 19 * k, x + 56 * k, y + 10 * k, e && e->alive ? C_TEXT : C_DIM );
+    if( e && e->c )
+    {
+        std::string sp = std::to_string( int( e->speed + .5f ) ) + " SPEED";
+        float sw = TextW( sp, 16 * k ) + 18 * k;
+        C_PANEL.Set();
+        Rect( x, y + h - 34 * k, sw, 34 * k );
+        Text( sp, 16 * k, x + 9 * k, y + h - 27 * k, C_DIM );
+    }
+    if( air )
+    {
+        C_RED.Set();
+        Frame( x, y, w, h, 6 * k );
+        float tw = TextW( "ON AIR", 18 * k ) + 20 * k;
+        Rect( x + w - tw - 6 * k, y + 6 * k, tw, 32 * k );
+        Text( "ON AIR", 18 * k, x + w - 16 * k, y + 13 * k, C_TEXT, 2 );
+    }
+    else
+    {
+        Col( 1, 1, 1, .25f ).Set();
+        Frame( x, y, w, h, 2 * k );
+    }
+}
+
+static void DrawTvHeader( float x, float y, float w, float h )
+{
+    eTeam * team = TvTeam();
+    Col tc = team ? Lift( TeamCol( team ) ) : C_ACCENT;
+    Col( .03f, .035f, .05f, 1 ).Set();
+    Rect( x, y, w, h );
+    tc.Set();
+    Rect( x, y + h - 4 * ( h / 60 ), w, 4 * ( h / 60 ) );
+    Rect( x, y, 12 * ( h / 60 ), h );
+    float k = h / 60;
+    std::string name = team ? Upper( TeamName( team ) ) : std::string( sg_teamGame ? "NO TEAM" : "ALL PLAYERS" );
+    if( !sg_teamGame ) name = "ALL PLAYERS";
+    Text( name, 30 * k, x + 30 * k, y + 12 * k, tc );
+    std::string info;
+    if( team && sg_teamGame )
+    {
+        info = std::to_string( team->AlivePlayers() ) + " / " + std::to_string( team->NumPlayers() ) + " ALIVE     SCORE " + std::to_string( team->Score() );
+        for( FZone const & z: sg_zones ) if( z.team == team ) info += "     FORTRESS " + std::to_string( int( z.conquest * 100 + .5f ) ) + "% TAKEN";
+    }
+    Text( info, 20 * k, x + 30 * k + TextW( name, 30 * k ) + 40 * k, y + 20 * k, C_TEXT );
+    Text( ".  NEXT TEAM     ALT + 1-9 OR CLICK: TAKE", 16 * k, x + w - 20 * k, y + 22 * k, C_DIM, 2 );
+}
+
+static bool TeamViewFrame( eGrid * grid, float dt )
+{
+    if( gmv::Stale( gmv::VIEW_TEAM ) ) gmv::Close( gmv::VIEW_TEAM );
+    static double retry = 0;
+    double now = Now();
+    if( sg_bcTeamView && !gmv::IsOpen( gmv::VIEW_TEAM ) && now > retry )
+    {
+        if( !gmv::Open( gmv::VIEW_TEAM, sg_bcTvDisplay, sg_bcTvWindowed, "Armagetron Broadcast - Team View" ) )
+        {
+            retry = now + 3;
+            static bool told = false;
+            if( !told ) { told = true; con << "Team view: could not open a window on another monitor.\n"; }
+        }
+        else { for( TvTile & t: sg_tv ) t.lastRender = -100; sg_tvHeadDrawn = -100; }
+    }
+    if( !sg_bcTeamView && gmv::IsOpen( gmv::VIEW_TEAM ) ) gmv::Close( gmv::VIEW_TEAM );
+    if( !gmv::IsOpen( gmv::VIEW_TEAM ) || !grid || !sr_glOut ) return false;
+
+    ePlayer * lp = ePlayer::PlayerConfig( 0 );
+    if( !lp || !lp->cam || !ObserverMode( lp ) ) return false;
+
+    std::vector< Entry * > players = TvPlayers();
+    int rows = players.size() > 6 ? 3 : 2;
+
+    // tile size and canvas: 3 columns, a header strip on top
+    float tw = std::min( float( std::max( 160, sg_bcTvTileWidth ) ), float( sr_screenWidth ) );
+    float th = std::floor( tw * 9 / 16 );
+    if( th > sr_screenHeight ) { th = float( sr_screenHeight ); tw = std::floor( th * 16 / 9 ); }
+    tw = std::floor( tw / 2 ) * 2; th = std::floor( th / 2 ) * 2;
+    if( tw < 32 || th < 18 ) return false;
+    int head = std::max( 16, int( th * .16f ) );
+    if( tw != sg_tvTw || th != sg_tvTh || rows != sg_tvRows || head != sg_tvHead )
+    {
+        sg_tvTw = tw; sg_tvTh = th; sg_tvRows = rows; sg_tvHead = head;
+        gmv::SetCanvasSize( gmv::VIEW_TEAM, int( tw ) * 3, int( th ) * rows + head );
+        for( TvTile & t: sg_tv ) t.lastRender = -100;
+        sg_tvHeadDrawn = -100;
+    }
+    int cw = int( tw ) * 3;
+
+    eTeam * team = TvTeam();
+    if( team != sg_tvTeamShown )
+    {
+        sg_tvTeamShown = team;
+        for( TvTile & t: sg_tv ) { t.p = 0; t.rig.have = false; t.lastRender = -100; }
+        sg_tvHeadDrawn = -100;
+    }
+
+    // every camera moves every frame
+    int shot = TvShot();
+    for( int i = 0; i < 3 * rows; ++i )
+    {
+        TvTile & t = sg_tv[ i ];
+        Entry * e = i < int( players.size() ) ? players[ i ] : 0;
+        ePlayerNetID * p = e ? e->p : 0;
+        if( p != t.p ) { t.p = p; t.rig.have = false; t.lastRender = -100; }
+        if( !e ) continue;
+        t.rig.zoomMul = Clamp( sg_bcTvZoom, .2f, 6 );
+        t.rig.fov = sg_bcTvFov;
+        Pose des;
+        float stiff = 0;
+        if( DesiredPose( t.rig, Shot( shot ), e, dt, des, stiff ) ) Follow( t.rig, des, stiff, dt, !t.rig.have );
+    }
+
+    bool any = false;
+    // header strip, drawn in screen-wide pieces
+    if( now - sg_tvHeadDrawn > .5 )
+    {
+        sg_tvHeadDrawn = now;
+        any = true;
+        int seg = std::min( cw, sr_screenWidth );
+        for( int sx = 0; sx < cw; sx += seg )
+        {
+            int sw = std::min( seg, cw - sx );
+            sr_ResetRenderState( true );
+            glViewport( 0, 0, sr_screenWidth, sr_screenHeight );
+            Begin2D();
+            glEnable( GL_SCISSOR_TEST );
+            glScissor( 0, 0, sw, head );
+            glClearColor( 0, 0, 0, 1 );
+            glClear( GL_COLOR_BUFFER_BIT );
+            DrawTvHeader( float( -sx ), float( sr_screenHeight - head ), float( cw ), float( head ) );
+            glDisable( GL_SCISSOR_TEST );
+            glFinish();
+            glPixelStorei( GL_PACK_ALIGNMENT, 1 );
+            glPixelStorei( GL_PACK_ROW_LENGTH, cw );
+            unsigned char * canvas = gmv::LockCanvas( gmv::VIEW_TEAM );
+            int oy = int( th ) * rows;
+            if( canvas ) glReadPixels( 0, 0, sw, head, GL_RGBA, GL_UNSIGNED_BYTE, canvas + ( size_t( oy ) * cw + sx ) * 4 );
+            gmv::UnlockCanvas( gmv::VIEW_TEAM, sx, oy, sw, head );
+            glPixelStorei( GL_PACK_ROW_LENGTH, 0 );
+            glPixelStorei( GL_PACK_ALIGNMENT, 4 );
+        }
+    }
+
+    float interval = 1.0f / Clamp( sg_bcTvFps, 1, 120 );
+    int budget = Clamp( sg_bcTvPerFrame, 1, 9 );
+    for( int n = 0; n < budget; ++n )
+    {
+        int pick = -1;
+        double oldest = now - interval;
+        for( int i = 0; i < 3 * rows; ++i ) if( sg_tv[ i ].lastRender < oldest ) { oldest = sg_tv[ i ].lastRender; pick = i; }
+        if( pick < 0 ) break;
+        TvTile & t = sg_tv[ pick ];
+        t.lastRender = now;
+        any = true;
+        Entry * e = Find( t.p );
+        int col = pick % 3, row = pick / 3;
+        int ox = col * int( tw ), oy = ( rows - 1 - row ) * int( th );
+        if( e && t.rig.have )
+            RenderTileToCanvas( gmv::VIEW_TEAM, grid, lp, t.cam, t.vp, t.rig, e, tw, th, ox, oy, cw,
+                                [ & ]( float x, float y, float w, float h ){ DrawTvLabel( pick, e, x, y, w, h ); } );
+        else
+        {
+            // empty slot: a dark card
+            t.lastRender = now + 1;
+            sr_ResetRenderState( true );
+            glViewport( 0, 0, sr_screenWidth, sr_screenHeight );
+            Begin2D();
+            glEnable( GL_SCISSOR_TEST );
+            glScissor( 0, 0, GLsizei( tw ), GLsizei( th ) );
+            glClearColor( .02f, .025f, .03f, 1 );
+            glClear( GL_COLOR_BUFFER_BIT );
+            DrawTvLabel( pick, 0, 0, sr_screenHeight - th, tw, th );
+            glDisable( GL_SCISSOR_TEST );
+            glFinish();
+            glPixelStorei( GL_PACK_ALIGNMENT, 1 );
+            glPixelStorei( GL_PACK_ROW_LENGTH, cw );
+            unsigned char * canvas = gmv::LockCanvas( gmv::VIEW_TEAM );
+            if( canvas ) glReadPixels( 0, 0, GLsizei( tw ), GLsizei( th ), GL_RGBA, GL_UNSIGNED_BYTE, canvas + ( size_t( oy ) * cw + ox ) * 4 );
+            gmv::UnlockCanvas( gmv::VIEW_TEAM, ox, oy, int( tw ), int( th ) );
+            glPixelStorei( GL_PACK_ROW_LENGTH, 0 );
+            glPixelStorei( GL_PACK_ALIGNMENT, 4 );
+        }
+    }
+    return any;
+}
+
+// clicks on the team view: the header switches teams, a tile is taken
+static void TeamViewClick( float cx, float cy )
+{
+    if( sg_tvTw <= 0 ) return;
+    if( cy < sg_tvHead ) { TvNextTeam( 1 ); return; }
+    int col = Clamp( int( cx / sg_tvTw ), 0, 2 ), row = Clamp( int( ( cy - sg_tvHead ) / sg_tvTh ), 0, sg_tvRows - 1 );
+    TakeTv( row * 3 + col );
+}
+
+// both presenter windows, once per frame
+static void PresentersFrame( eGrid * grid, float dt )
+{
+    gmv::Update();
+    bool any = MultiviewFrame( grid, dt );
+    if( TeamViewFrame( grid, dt ) ) any = true;
     if( any )
     {
         // the game's own frame starts from a clean buffer
@@ -2490,6 +3109,36 @@ static void MultiviewFrame( eGrid * grid, float dt )
         sr_ResetRenderState( false );
     }
 }
+
+// ---------------------------------------------------------------------------
+// round start / end
+// ---------------------------------------------------------------------------
+
+void sg_BroadcastNewRound()
+{
+    sg_pipRig.have = false;
+    sg_main.have = false;
+    sg_pendingCut = true;
+    sg_transStart = -1;
+}
+
+void sg_BroadcastEndRound()
+{
+    MultiviewEndRound();
+    for( TvTile & t: sg_tv )
+    {
+        DeleteCam( t.cam );
+        t.rig.have = false;
+        t.p = 0;
+    }
+    DeleteCam( sg_pipCam );
+    if( sg_active )
+    {
+        ePlayer * lp = ePlayer::PlayerConfig( 0 );
+        if( lp && lp->cam ) lp->cam->SetBroadcastControlled( false );
+    }
+}
+
 
 // ===========================================================================
 // broadcast graphics
@@ -2777,11 +3426,12 @@ static void DrawOperator()
         if( z ) line1 += " " + Upper( TeamName( z->team ) );
     }
     std::string line2 = "TARGET " + ( t ? std::to_string( t->slot ) + " " + PName( t->p ) : std::string( "-" ) );
-    line2 += std::string( "   PIP " ) + PipName( sg_bcPip );
+    line2 += "   PIP " + ( sg_bcPip ? PipLabel() : std::string( "OFF" ) );
     line2 += sg_bcClean ? "   CLEAN FEED" : "   GAME HUD";
     line2 += sg_bcTransition ? "   GLIDE" : "   CUTS";
     if( gbh::Running() ) line2 += "   DATA :" + std::to_string( gbh::Port() );
-    if( gmv::IsOpen() ) line2 += "   MULTIVIEW";
+    if( gmv::IsOpen( gmv::VIEW_MULTI ) ) line2 += "   MULTIVIEW";
+    if( gmv::IsOpen( gmv::VIEW_TEAM ) ) { eTeam * tvt = TvTeam(); line2 += "   TEAM VIEW " + ( tvt && sg_teamGame ? Upper( TeamName( tvt ) ) : std::string( "ALL" ) ); }
     if( sg_fortress ) line2 += "   FORTRESS x" + std::to_string( sg_zones.size() );
     line2 += "   F1 HELP";
 
@@ -2807,21 +3457,25 @@ static void DrawHelp()
         "",
         "F1  this help            F2  cameras on/off          F3 or A  auto-director",
         "F4  clean feed           F5  broadcast graphics      F6  name tags",
-        "F7  picture-in-picture   F8  highlight marker        F9  save camera preset",
+        "F7  PiP on/off (Shift: next PiP preset)              F8  highlight marker      F9  save camera preset",
         "F10 roster               F11 operator HUD mode       F12 safe-area guides",
-        "M   multiview window (second monitor)    =  layout editor (move the graphics)    '  speed / rubber gauge",
+        "M   multiview (2nd monitor)    ,  team view (3rd monitor)    .  team view: next team (Shift: back)",
+        "=   layout editor    '  gauge on/off (Shift: speed+rubber+brake / speed+rubber / speed)",
         "",
         "SHOTS   Q chase   W high chase   E POV   R tracking   T tactical map   Y orbit",
         "        U action (everyone)   I free camera   O fixed (again = next)   P duel",
         "        Z fortress (again = next fortress)   /  next shot type   N  glide / cut",
         "",
-        "PLAYERS 1-9, 0  follow slot 1-10  (multiview open: take tile 1-9; Shift swaps)",
+        "PiP     Shift + a shot letter: that shot in the PiP (again: PiP off)   Ctrl + 1-9: multiview tile in the PiP",
+        "        \\  swap PiP and program    -  PiP size    ;  PiP corner    Shift + [ / ]: PiP player",
+        "",
+        "PLAYERS 1-9, 0  follow slot 1-10  (multiview open: take tile 1-9; Shift swaps)   Alt + 1-9: take team view player",
         "        [ / ]  previous / next player   C  follow leader   X  follow last killer   V  name card",
         "",
         "Arrows Up/Down  zoom in / out   Left/Right  previous / next player   (free camera: fly)",
-        "Page Up / Down  raise / lower   End or Backspace  reset this shot   ;  PiP corner",
+        "Page Up / Down  raise / lower   End or Backspace  reset this shot",
         "Free camera: hold the right mouse button to look around, mouse wheel = speed",
-        "Multiview: click a tile to put it on air.   Keypad keys from v1.0 still work.",
+        "Multiview: click a tile to take it (Ctrl + click: into the PiP).   Team view: click a player, click the top bar for the next team.",
     };
     float s = sg_ui;
     float px = 16 * s, row = 24 * s;
@@ -2921,9 +3575,21 @@ static void DrawFortress()
     }
 }
 
+// is shot in a list of shot names ("TACTICAL ACTION", commas or semicolons allowed)
+static bool ShotListed( tString const & list, int shot )
+{
+    std::string l( list.c_str() );
+    for( char & c: l ) if( c == ',' || c == ';' ) c = ' ';
+    std::istringstream in( l );
+    std::string w;
+    while( in >> w ) if( ShotByName( w ) == shot ) return true;
+    return false;
+}
+
 // speed / rubber / brake gauge of the watched player
 static void DrawGauge()
 {
+    if( !sg_editing && sg_active && ShotListed( sg_bcGaugeHide, sg_shot ) ) return;
     Entry * t = Find( sg_target );
     if( !sg_active )
     {
@@ -2954,10 +3620,17 @@ static void DrawGauge()
     static float shownMax = 30;
     shownMax = std::max( maxSpeed, std::max( shownMax * .999f, speed * 1.08f ) );
 
+    bool dSpeed = sg_bcGaugeSpeed, dRubber = sg_bcGaugeRubber, dBrake = sg_bcGaugeBrake, dName = sg_bcGaugeName;
+    if( !dSpeed && !dRubber && !dBrake && !dName ) return;
+    int bars = ( dRubber ? 1 : 0 ) + ( dBrake ? 1 : 0 );
+
     float s = sg_ui;
     float ax, ay;
     DefaultAnchor( W_GAUGE, ax, ay );
-    float w = 380 * s, h = 104 * s;
+    float dialW = dSpeed ? 124 * s : 18 * s;
+    float colW = ( bars || dName ) ? 238 * s : 0;
+    float w = dialW + colW + ( ( bars || dName ) ? 18 * s : 0 );
+    float h = std::max( dSpeed ? 104 * s : 0.0f, 12 * s + ( dName ? 26 * s : 0 ) + bars * 32 * s + 8 * s );
     float x = ax - w * .5f, y = ay - h;
     C_PANEL2.Set();
     Rect( x, y, w, h );
@@ -2965,37 +3638,53 @@ static void DrawGauge()
     Rect( x, y, w, 3 * s );
 
     // dial
-    float cx = x + 62 * s, cy = y + 56 * s, r1 = 42 * s, r0 = 34 * s;
-    float a0 = 1.25f * M_PI, a1 = -.25f * M_PI;    // 270 degree sweep, clockwise
-    C_DIM.A( .22f ).Set();
-    Arc( cx, cy, r0, r1, a0, a1, 48 );
-    float f = Clamp( speed / shownMax, 0, 1 );
-    ( alive || sg_editing ? tc : C_DIM ).Set();
-    Arc( cx, cy, r0, r1, a0, a0 + ( a1 - a0 ) * f, std::max( 2, int( 48 * f ) ) );
-    Text( std::to_string( int( speed + .5f ) ), 27 * s, cx, cy - 17 * s, C_TEXT, 1 );
-    Text( "SPEED", 10 * s, cx, cy + 13 * s, C_DIM, 1 );
+    if( dSpeed )
+    {
+        float cx = x + 62 * s, cy = y + h * .5f + 4 * s, r1 = 42 * s, r0 = 34 * s;
+        float a0 = 1.25f * M_PI, a1 = -.25f * M_PI;    // 270 degree sweep, clockwise
+        C_DIM.A( .22f ).Set();
+        Arc( cx, cy, r0, r1, a0, a1, 48 );
+        float f = Clamp( speed / shownMax, 0, 1 );
+        ( alive || sg_editing ? tc : C_DIM ).Set();
+        Arc( cx, cy, r0, r1, a0, a0 + ( a1 - a0 ) * f, std::max( 2, int( 48 * f ) ) );
+        Text( std::to_string( int( speed + .5f ) ), 27 * s, cx, cy - 17 * s, C_TEXT, 1 );
+        Text( "SPEED", 10 * s, cx, cy + 13 * s, C_DIM, 1 );
+    }
+    if( !bars && !dName ) return;
 
     // name and bars
-    float bx = x + 124 * s, bw = w - 124 * s - 18 * s;
-    Text( name, 16 * s, bx, y + 10 * s, alive || sg_editing ? tc : C_DIM, 0, bw );
-    if( t && !alive && !sg_editing ) Text( "DEREZZED", 11 * s, x + w - 18 * s, y + 13 * s, C_RED, 2 );
+    float bx = x + dialW, bw = colW;
+    float by = y + 10 * s;
+    if( dName )
+    {
+        Text( name, 16 * s, bx, by, alive || sg_editing ? tc : C_DIM, 0, bw - 80 * s );
+        if( t && !alive && !sg_editing ) Text( "DEREZZED", 11 * s, bx + bw, by + 3 * s, C_RED, 2 );
+        by += 26 * s;
+    }
+    else by += 4 * s;
+    float bh = 10 * s;
     // rubber: how much of it is used up
-    float by = y + 40 * s, bh = 10 * s;
-    Text( "RUBBER", 11 * s, bx, by - 2 * s, C_DIM );
-    Text( std::to_string( int( rubber * 100 + .5f ) ) + "%", 11 * s, x + w - 18 * s, by - 2 * s, C_TEXT, 2 );
-    C_DIM.A( .25f ).Set();
-    Rect( bx, by + 13 * s, bw, bh );
-    Col rc = rubber > .75f ? C_RED : ( rubber > .45f ? Col( 1, .7f, .2f ) : Col( .35f, 1, .55f ) );
-    rc.Set();
-    if( rubber > 0 ) Rect( bx, by + 13 * s, bw * rubber, bh );
+    if( dRubber )
+    {
+        Text( "RUBBER", 11 * s, bx, by, C_DIM );
+        Text( std::to_string( int( rubber * 100 + .5f ) ) + "%", 11 * s, bx + bw, by, C_TEXT, 2 );
+        C_DIM.A( .25f ).Set();
+        Rect( bx, by + 15 * s, bw, bh );
+        Col rc = rubber > .75f ? C_RED : ( rubber > .45f ? Col( 1, .7f, .2f ) : Col( .35f, 1, .55f ) );
+        rc.Set();
+        if( rubber > 0 ) Rect( bx, by + 15 * s, bw * rubber, bh );
+        by += 32 * s;
+    }
     // brake reservoir
-    by += 32 * s;
-    Text( "BRAKE", 11 * s, bx, by - 2 * s, C_DIM );
-    Text( std::to_string( int( brake * 100 + .5f ) ) + "%", 11 * s, x + w - 18 * s, by - 2 * s, C_TEXT, 2 );
-    C_DIM.A( .25f ).Set();
-    Rect( bx, by + 13 * s, bw, bh * .7f );
-    C_ACCENT.Set();
-    if( brake > 0 ) Rect( bx, by + 13 * s, bw * brake, bh * .7f );
+    if( dBrake )
+    {
+        Text( "BRAKE", 11 * s, bx, by, C_DIM );
+        Text( std::to_string( int( brake * 100 + .5f ) ) + "%", 11 * s, bx + bw, by, C_TEXT, 2 );
+        C_DIM.A( .25f ).Set();
+        Rect( bx, by + 15 * s, bw, bh * .7f );
+        C_ACCENT.Set();
+        if( brake > 0 ) Rect( bx, by + 15 * s, bw * brake, bh * .7f );
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -3081,7 +3770,7 @@ static void EndEditor( bool keep )
         sg_bcLowerThird = sg_editSavedLower;
         sg_bcPip = sg_editSavedPip;
     }
-    if( !gmv::IsOpen() )
+    if( !gmv::IsOpen( gmv::VIEW_MULTI ) && !gmv::IsOpen( gmv::VIEW_TEAM ) )
     {
         SDL_SetRelativeMouseMode( sg_editSavedRelative ? SDL_TRUE : SDL_FALSE );
         SDL_ShowCursor( sg_editSavedCursor );
@@ -3325,6 +4014,224 @@ void sg_BroadcastRender()
     sr_ResetRenderState( true );
 }
 
+// ===========================================================================
+// between rounds: a holding graphic instead of a black screen
+// ===========================================================================
+
+static rFileTexture * sg_interTex = 0;
+static tString sg_interTexName;
+static float sg_interTexAspect = 0;   // width / height, 0 = no picture
+
+static void LoadIntermissionImage()
+{
+    if( sg_interTexName == sg_bcIntermissionImage ) return;
+    sg_interTexName = sg_bcIntermissionImage;
+    if( sg_interTex ) { sg_interTex->Unload(); delete sg_interTex; sg_interTex = 0; }
+    sg_interTexAspect = 0;
+    if( sg_interTexName.Len() <= 1 ) return;
+    tPath const * paths[] = { &tDirectories::Data(), &tDirectories::Config(), &tDirectories::Var() };
+    for( tPath const * path: paths )
+    {
+        if( path->GetReadPath( sg_interTexName ).Len() <= 1 ) continue;
+        rSurface surface( sg_interTexName, path );
+        SDL_Surface * s = surface.GetSurface();
+        if( !s || s->h <= 0 ) continue;
+        sg_interTexAspect = float( s->w ) / s->h;
+        sg_interTex = new rFileTexture( rTextureGroups::TEX_FONT, sg_interTexName, 0, 0, true, path );
+        return;
+    }
+    con << "Broadcast: could not load the intermission picture \"" << sg_interTexName << "\".\n";
+}
+
+static void DrawImage( float x, float y, float w, float h )
+{
+    if( !sg_interTex ) return;
+    glEnable( GL_TEXTURE_2D );
+    sg_interTex->Select();
+    glColor4f( 1, 1, 1, 1 );
+    BeginQuads();
+    glTexCoord2f( 0, 0 ); V( x, y );
+    glTexCoord2f( 1, 0 ); V( x + w, y );
+    glTexCoord2f( 1, 1 ); V( x + w, y + h );
+    glTexCoord2f( 0, 1 ); V( x, y + h );
+    RenderEnd();
+    glDisable( GL_TEXTURE_2D );
+}
+
+// one team's (or everybody's) standings box
+static void DrawStandingsBox( std::string const & name, Col tc, int score, bool showScore,
+                              std::vector< ePlayerNetID * > players, float x, float y, float w, int maxRows, float s )
+{
+    std::sort( players.begin(), players.end(), []( ePlayerNetID * a, ePlayerNetID * b ){ return a->Score() > b->Score(); } );
+    float head = 64 * s, row = 40 * s;
+    int rows = std::min( int( players.size() ), maxRows );
+    C_PANEL.Set();
+    Rect( x, y, w, head + rows * row + 12 * s );
+    tc.Set();
+    Rect( x, y, 8 * s, head + rows * row + 12 * s );
+    Rect( x, y + head - 4 * s, w, 4 * s );
+    Text( name, 32 * s, x + 26 * s, y + 15 * s, Lift( tc ), 0, w - ( showScore ? 140 : 40 ) * s );
+    if( showScore ) Text( std::to_string( score ), 38 * s, x + w - 22 * s, y + 12 * s, C_TEXT, 2 );
+    for( int i = 0; i < rows; ++i )
+    {
+        ePlayerNetID * p = players[ i ];
+        float ry = y + head + 6 * s + i * row;
+        if( i % 2 ) { Col( 1, 1, 1, .04f ).Set(); Rect( x + 8 * s, ry, w - 8 * s, row ); }
+        Lift( PlayerCol( p ) ).Set();
+        Rect( x + 26 * s, ry + 12 * s, 14 * s, 14 * s );
+        Text( PName( p ), 24 * s, x + 54 * s, ry + 8 * s, C_TEXT, 0, w - 170 * s );
+        Text( std::to_string( p->Score() ), 24 * s, x + w - 22 * s, ry + 8 * s, C_DIM, 2 );
+    }
+}
+
+bool sg_BroadcastIntermission()
+{
+    if( !sg_bcIntermission || !sr_glOut || sr_screenWidth <= 0 || sr_screenHeight <= 0 ) return false;
+    ePlayer * lp = ePlayer::PlayerConfig( 0 );
+    if( !lp ) return false;
+    bool spectator = lp->netPlayer && lp->netPlayer->IsSpectating();
+    double now = Now();
+    if( !spectator && now - sg_lastActiveTime > 60 ) return false;
+
+    gmv::Update();   // the presenter windows keep their focus handling
+    sg_ui = std::max( .5f, sr_screenHeight / 1080.0f );
+    float s = sg_ui;
+    float W = float( sr_screenWidth ), H = float( sr_screenHeight );
+    sg_xf = Xf();
+
+    glViewport( 0, 0, sr_screenWidth, sr_screenHeight );
+    Begin2D();
+
+    // background: deep gradient and a slowly drifting grid
+    BeginQuads();
+    glColor4f( .015f, .02f, .035f, 1 ); V( 0, 0 ); V( W, 0 );
+    glColor4f( .03f, .05f, .08f, 1 ); V( W, H ); V( 0, H );
+    RenderEnd();
+    float cell = 80 * s;
+    float off = std::fmod( float( now ) * 12 * s, cell );
+    Col( C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, .07f ).Set();
+    for( float gx = -cell + off; gx < W + cell; gx += cell ) Line( gx, 0, gx, H );
+    for( float gy = -cell + off * .5f; gy < H + cell; gy += cell ) Line( 0, gy, W, gy );
+    // glow bands
+    RectGradH( 0, 0, W * .5f, H, Col( 0, 0, 0, .35f ), Col( 0, 0, 0, 0 ) );
+    RectGradH( W * .5f, 0, W * .5f, H, Col( 0, 0, 0, 0 ), Col( 0, 0, 0, .35f ) );
+    C_ACCENT.Set();
+    Rect( 0, 0, W, 5 * s );
+    Rect( 0, H - 5 * s, W, 5 * s );
+
+    float y = 70 * s;
+    // picture
+    LoadIntermissionImage();
+    if( sg_interTex && sg_interTexAspect > 0 )
+    {
+        float ih = 200 * s, iw = ih * sg_interTexAspect;
+        if( iw > W * .6f ) { iw = W * .6f; ih = iw / sg_interTexAspect; }
+        DrawImage( ( W - iw ) * .5f, y, iw, ih );
+        y += ih + 30 * s;
+    }
+
+    // title
+    std::string title( sg_bcIntermissionTitle.c_str() );
+    if( title.empty() ) title = sg_bcTitle.c_str();
+    if( title.empty() ) title = "ARMAGETRON BROADCAST";
+    Text( Upper( title ), 64 * s, W * .5f, y, C_TEXT, 1, W - 80 * s );
+    y += 84 * s;
+
+    // "next round" with a pulsing light
+    std::string next = "NEXT ROUND STARTING";
+    float pulse = .5f + .5f * std::sin( float( now ) * 4 );
+    float nw = TextW( next, 26 * s );
+    C_RED.A( .4f + .6f * pulse ).Set();
+    Rect( W * .5f - nw * .5f - 30 * s, y + 8 * s, 14 * s, 14 * s );
+    Text( next, 26 * s, W * .5f + 0 * s, y, C_ACCENT, 1 );
+    y += 60 * s;
+
+    // last round's result and fortress captures
+    int start = -1;
+    for( int i = int( sg_events.size() ) - 1; i >= 0; --i ) if( sg_events[ i ].type == "round_start" ) { start = i; break; }
+    std::vector< Event const * > lines;
+    Event const * result = 0;
+    int kills = 0;
+    for( int i = start + 1; i < int( sg_events.size() ); ++i )
+    {
+        Event const & e = sg_events[ i ];
+        if( e.type == "round_end" ) result = &e;
+        else if( e.type == "fortress_taken" ) lines.push_back( &e );
+        else if( e.type == "kill" ) ++kills;
+    }
+    if( result || !lines.empty() )
+    {
+        std::string big = result ? result->text : lines.back()->text;
+        Col bc = sg_bannerCol;
+        float bw = std::min( W - 120 * s, TextW( big, 46 * s ) + 120 * s );
+        C_PANEL2.Set();
+        Rect( ( W - bw ) * .5f, y, bw, 76 * s );
+        Lift( bc ).Set();
+        Rect( ( W - bw ) * .5f, y + 72 * s, bw, 4 * s );
+        Text( "LAST ROUND", 16 * s, ( W - bw ) * .5f + 14 * s, y + 6 * s, C_DIM );
+        Text( big, 46 * s, W * .5f, y + 18 * s, Lift( bc ), 1, bw - 40 * s );
+        y += 90 * s;
+        std::string sub;
+        for( Event const * e: lines ) if( e->text != big ) sub += ( sub.empty() ? "" : "     " ) + e->text;
+        if( kills > 0 ) sub += ( sub.empty() ? "" : "     " ) + std::to_string( kills ) + ( kills == 1 ? " KILL" : " KILLS" );
+        if( !sub.empty() ) { Text( Upper( sub ), 20 * s, W * .5f, y, C_DIM, 1, W - 120 * s ); y += 40 * s; }
+    }
+    y += 16 * s;
+
+    // standings
+    float bottom = H - ( sg_bcIntermissionText.Len() > 1 ? 120 : 50 ) * s;
+    if( sg_bcIntermissionStandings && y < bottom - 120 * s )
+    {
+        std::vector< eTeam * > teams;
+        for( int i = 0; i < eTeam::teams.Len(); ++i ) if( eTeam::teams( i )->NumPlayers() > 0 ) teams.push_back( eTeam::teams( i ) );
+        bool teamGame = false;
+        for( eTeam * t: teams ) if( t->NumPlayers() > 1 ) teamGame = true;
+        int maxRows = std::max( 1, int( ( bottom - y - 76 * s ) / ( 40 * s ) ) );
+        if( teamGame )
+        {
+            std::sort( teams.begin(), teams.end(), []( eTeam * a, eTeam * b ){ return a->Score() > b->Score(); } );
+            int n = std::min( int( teams.size() ), 4 );
+            float gap = 30 * s;
+            float bw = std::min( 560 * s, ( W - 120 * s - gap * ( n - 1 ) ) / n );
+            float x = ( W - ( bw * n + gap * ( n - 1 ) ) ) * .5f;
+            for( int i = 0; i < n; ++i )
+            {
+                eTeam * t = teams[ i ];
+                std::vector< ePlayerNetID * > pl;
+                for( int k = 0; k < t->NumPlayers(); ++k ) if( t->Player( k ) ) pl.push_back( t->Player( k ) );
+                DrawStandingsBox( Upper( TeamName( t ) ), TeamCol( t ), t->Score(), true, pl, x + i * ( bw + gap ), y, bw, maxRows, s );
+            }
+        }
+        else
+        {
+            std::vector< ePlayerNetID * > pl;
+            for( int i = 0; i < se_PlayerNetIDs.Len(); ++i ) if( !se_PlayerNetIDs( i )->IsSpectating() && se_PlayerNetIDs( i )->CurrentTeam() ) pl.push_back( se_PlayerNetIDs( i ) );
+            if( !pl.empty() )
+            {
+                float bw = std::min( 700 * s, W - 120 * s );
+                DrawStandingsBox( "STANDINGS", C_ACCENT, 0, false, pl, ( W - bw ) * .5f, y, bw, std::min( maxRows, 12 ), s );
+            }
+        }
+    }
+
+    // custom line
+    if( sg_bcIntermissionText.Len() > 1 )
+    {
+        std::string txt( sg_bcIntermissionText.c_str() );
+        float tw = std::min( W - 80 * s, TextW( txt, 30 * s ) + 80 * s );
+        C_PANEL.Set();
+        Rect( ( W - tw ) * .5f, H - 110 * s, tw, 60 * s );
+        Text( txt, 30 * s, W * .5f, H - 96 * s, C_TEXT, 1, tw - 40 * s );
+    }
+
+    // operator notes (never on the program feed if the operator HUD is hidden)
+    if( sg_bcOperator && now - sg_opMessageTime < 2.5 && !sg_opMessage.empty() )
+        Text( sg_opMessage, 18 * s, 20 * s, H - 36 * s, C_ACCENT.A( .8f ) );
+
+    sr_ResetRenderState( true );
+    return true;
+}
+
 bool sg_BroadcastHideGameHud()
 {
     return sg_bcClean;
@@ -3335,35 +4242,53 @@ bool sg_BroadcastShowNames()
     return sg_bcNames;
 }
 
+bool sg_BroadcastNamesAlways()
+{
+    return sg_bcNames && sg_bcNamesAlways;
+}
+
 // ===========================================================================
 // input
 // ===========================================================================
 
 bool sg_BroadcastFilter( SDL_Event * e )
 {
+    // modifiers as they were when the key went down (actions run later, maybe after Shift is released)
+    if( e->type == SDL_KEYDOWN ) sg_keyMod = e->key.keysym.mod;
     if( EditorFilter( e ) ) return true;
 
-    // multiview window: focus juggling, close button, clicks take a tile
-    if( gmv::IsOpen() )
+    // presenter windows: focus juggling, close buttons, clicks take a tile / a player
+    if( gmv::IsOpen( gmv::VIEW_MULTI ) || gmv::IsOpen( gmv::VIEW_TEAM ) )
     {
-        bool closeReq = false;
+        int closeReq = -1;
         bool used = gmv::Filter( e, closeReq );
-        if( closeReq ) { sg_bcMultiview = false; Flash( "MULTIVIEW OFF" ); }
-        Uint32 id = gmv::WindowID();
-        if( e->type == SDL_MOUSEBUTTONDOWN && e->button.windowID == id )
+        if( closeReq == gmv::VIEW_MULTI ) { sg_bcMultiview = false; Flash( "MULTIVIEW OFF" ); }
+        if( closeReq == gmv::VIEW_TEAM ) { sg_bcTeamView = false; Flash( "TEAM VIEW OFF" ); }
+        Uint32 id = 0;
+        switch( e->type )
+        {
+        case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: id = e->button.windowID; break;
+        case SDL_MOUSEMOTION: id = e->motion.windowID; break;
+        case SDL_MOUSEWHEEL: id = e->wheel.windowID; break;
+        default: break;
+        }
+        int view = id ? gmv::ViewOfWindow( id ) : -1;
+        if( view >= 0 )
         {
             float cx, cy;
-            if( e->button.button == SDL_BUTTON_LEFT && sg_mvTw > 0 && gmv::WindowToCanvas( e->button.x, e->button.y, cx, cy ) )
+            if( e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT && gmv::WindowToCanvas( view, e->button.x, e->button.y, cx, cy ) )
             {
-                int col = Clamp( int( cx / sg_mvTw ), 0, 2 ), row = Clamp( int( cy / sg_mvTh ), 0, 2 );
-                TakeTile( row * 3 + col );
+                if( view == gmv::VIEW_MULTI && sg_mvTw > 0 )
+                {
+                    int col = Clamp( int( cx / sg_mvTw ), 0, 2 ), row = Clamp( int( cy / sg_mvTh ), 0, 2 );
+                    if( SDL_GetModState() & KMOD_CTRL ) PipTile( row * 3 + col );
+                    else TakeTile( row * 3 + col );
+                }
+                if( view == gmv::VIEW_TEAM ) TeamViewClick( cx, cy );
             }
+            if( e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_RIGHT && view == gmv::VIEW_TEAM ) TvNextTeam( -1 );
             return true;
         }
-        if( ( e->type == SDL_MOUSEBUTTONUP && e->button.windowID == id ) ||
-            ( e->type == SDL_MOUSEMOTION && e->motion.windowID == id ) ||
-            ( e->type == SDL_MOUSEWHEEL && e->wheel.windowID == id ) )
-            return true;
         if( used ) return true;
     }
 
@@ -3411,13 +4336,51 @@ static void FollowSlot( int slot )
     Flash( "NO PLAYER IN SLOT " + std::to_string( slot ) );
 }
 
-// number row: follow a player slot, or take a multiview tile (Shift swaps the two)
+// number row: follow a player slot, or take a multiview tile (Shift swaps the two).
+// Ctrl + number puts that multiview tile in the PiP, Alt + number takes that team view player.
 static void NumberKey( int n )
 {
-    bool tiles = sg_bcNumberKeys == 1 || ( sg_bcNumberKeys == 2 && gmv::IsOpen() );
-    if( SDL_GetModState() & KMOD_SHIFT ) tiles = !tiles;
+    int mod = KeyMod();
+    if( ( mod & KMOD_CTRL ) && n <= 9 ) { PipTile( n - 1 ); return; }
+    if( ( mod & KMOD_ALT ) && n <= 9 ) { TakeTv( n - 1 ); return; }
+    bool tiles = sg_bcNumberKeys == 1 || ( sg_bcNumberKeys == 2 && gmv::IsOpen( gmv::VIEW_MULTI ) );
+    if( mod & KMOD_SHIFT ) tiles = !tiles;
     if( tiles && n <= 9 ) TakeTile( n - 1 );
     else FollowSlot( n );
+}
+
+// shot keys: Shift + the shot's key puts that shot in the PiP instead of on air
+static bool PipModifier()
+{
+    return sg_bcShiftPip && ( KeyMod() & KMOD_SHIFT );
+}
+static void ShotKey( int shot )
+{
+    if( PipModifier() ) { PipShot( shot ); return; }
+    SetShot( shot, true );
+}
+
+static void ToggleTeamView()
+{
+    sg_bcTeamView = !sg_bcTeamView;
+    Flash( sg_bcTeamView ? "TEAM VIEW ON (third monitor)" : "TEAM VIEW OFF" );
+}
+
+static void GaugeKey()
+{
+    if( KeyMod() & KMOD_SHIFT )
+    {
+        // all -> speed and rubber -> speed only -> all
+        int state = sg_bcGaugeBrake ? 0 : ( sg_bcGaugeRubber ? 1 : 2 );
+        state = ( state + 1 ) % 3;
+        sg_bcGaugeSpeed = true;
+        sg_bcGaugeRubber = state < 2;
+        sg_bcGaugeBrake = state == 0;
+        sg_bcGauge = true;
+        Flash( state == 0 ? "GAUGE: SPEED, RUBBER AND BRAKE" : ( state == 1 ? "GAUGE: SPEED AND RUBBER" : "GAUGE: SPEED ONLY" ) );
+        return;
+    }
+    Toggle( sg_bcGauge, "SPEED / RUBBER GAUGE" );
 }
 
 static void FortressShot()
@@ -3454,32 +4417,73 @@ BC_ACTION( bGfx, "BROADCAST_GRAPHICS_TOGGLE", Toggle( sg_bcGraphics, "BROADCAST 
 BC_ACTION( bNames, "BROADCAST_NAMES_TOGGLE", Toggle( sg_bcNames, "NAME TAGS" ) )
 BC_ACTION( bRoster, "BROADCAST_ROSTER_TOGGLE", Toggle( sg_bcRoster, "ROSTER" ) )
 BC_ACTION( bSafe, "BROADCAST_SAFE_AREA_TOGGLE", Toggle( sg_bcSafeArea, "SAFE AREA GUIDES" ) )
-BC_ACTION( bPip, "BROADCAST_PIP_NEXT", sg_bcPip = ( sg_bcPip + 1 ) % 4; sg_pipRig.have = false; Flash( std::string( "PICTURE-IN-PICTURE " ) + PipName( sg_bcPip ) ) )
+BC_ACTION( bPipToggle, "BROADCAST_PIP_TOGGLE", PipToggle() )
+BC_ACTION( bPip, "BROADCAST_PIP_NEXT", PipCycle( ( KeyMod() & KMOD_SHIFT ) ? -1 : 1 ) )
+BC_ACTION( bPipPrev, "BROADCAST_PIP_PREV", PipCycle( -1 ) )
+BC_ACTION( bPipSwap, "BROADCAST_PIP_SWAP", PipSwap() )
+BC_ACTION( bPipSize, "BROADCAST_PIP_SIZE", PipSize() )
 BC_ACTION( bPipCorner, "BROADCAST_PIP_CORNER", sg_bcPipCorner = ( sg_bcPipCorner + 1 ) % 4; Flash( "PIP CORNER " + std::to_string( sg_bcPipCorner + 1 ) ) )
+BC_ACTION( bPipPlNext, "BROADCAST_PIP_PLAYER_NEXT", PipPlayer( 1 ) )
+BC_ACTION( bPipPlPrev, "BROADCAST_PIP_PLAYER_PREV", PipPlayer( -1 ) )
+BC_ACTION( pipChase, "BROADCAST_PIP_SHOT_CHASE", PipShot( S_CHASE ) )
+BC_ACTION( pipHigh, "BROADCAST_PIP_SHOT_HIGH", PipShot( S_HIGH ) )
+BC_ACTION( pipPov, "BROADCAST_PIP_SHOT_POV", PipShot( S_POV ) )
+BC_ACTION( pipSide, "BROADCAST_PIP_SHOT_TRACKING", PipShot( S_SIDE ) )
+BC_ACTION( pipOrbit, "BROADCAST_PIP_SHOT_ORBIT", PipShot( S_ORBIT ) )
+BC_ACTION( pipDuel, "BROADCAST_PIP_SHOT_DUEL", PipShot( S_DUEL ) )
+BC_ACTION( pipAction, "BROADCAST_PIP_SHOT_ACTION", PipShot( S_ACTION ) )
+BC_ACTION( pipTact, "BROADCAST_PIP_SHOT_TACTICAL", PipShot( S_TACTICAL ) )
+BC_ACTION( pipFixed, "BROADCAST_PIP_SHOT_FIXED", PipShot( S_FIXED ) )
+BC_ACTION( pipFort, "BROADCAST_PIP_SHOT_FORTRESS", PipShot( S_FORTRESS ) )
+BC_ACTION( pipT1, "BROADCAST_PIP_TILE_1", PipTile( 0 ) )
+BC_ACTION( pipT2, "BROADCAST_PIP_TILE_2", PipTile( 1 ) )
+BC_ACTION( pipT3, "BROADCAST_PIP_TILE_3", PipTile( 2 ) )
+BC_ACTION( pipT4, "BROADCAST_PIP_TILE_4", PipTile( 3 ) )
+BC_ACTION( pipT5, "BROADCAST_PIP_TILE_5", PipTile( 4 ) )
+BC_ACTION( pipT6, "BROADCAST_PIP_TILE_6", PipTile( 5 ) )
+BC_ACTION( pipT7, "BROADCAST_PIP_TILE_7", PipTile( 6 ) )
+BC_ACTION( pipT8, "BROADCAST_PIP_TILE_8", PipTile( 7 ) )
+BC_ACTION( pipT9, "BROADCAST_PIP_TILE_9", PipTile( 8 ) )
+BC_ACTION( tvToggle, "BROADCAST_TEAMVIEW", ToggleTeamView() )
+BC_ACTION( tvNext, "BROADCAST_TEAMVIEW_NEXT_TEAM", TvNextTeam( ( KeyMod() & KMOD_SHIFT ) ? -1 : 1 ) )
+BC_ACTION( tv1, "BROADCAST_TEAMVIEW_TAKE_1", TakeTv( 0 ) )
+BC_ACTION( tv2, "BROADCAST_TEAMVIEW_TAKE_2", TakeTv( 1 ) )
+BC_ACTION( tv3, "BROADCAST_TEAMVIEW_TAKE_3", TakeTv( 2 ) )
+BC_ACTION( tv4, "BROADCAST_TEAMVIEW_TAKE_4", TakeTv( 3 ) )
+BC_ACTION( tv5, "BROADCAST_TEAMVIEW_TAKE_5", TakeTv( 4 ) )
+BC_ACTION( tv6, "BROADCAST_TEAMVIEW_TAKE_6", TakeTv( 5 ) )
+BC_ACTION( tv7, "BROADCAST_TEAMVIEW_TAKE_7", TakeTv( 6 ) )
+BC_ACTION( tv8, "BROADCAST_TEAMVIEW_TAKE_8", TakeTv( 7 ) )
+BC_ACTION( tv9, "BROADCAST_TEAMVIEW_TAKE_9", TakeTv( 8 ) )
+BC_ACTION( gRubber, "BROADCAST_GAUGE_RUBBER_TOGGLE", Toggle( sg_bcGaugeRubber, "RUBBER METER" ) )
+BC_ACTION( gBrake, "BROADCAST_GAUGE_BRAKE_TOGGLE", Toggle( sg_bcGaugeBrake, "BRAKE METER" ) )
+BC_ACTION( gSpeed, "BROADCAST_GAUGE_SPEED_TOGGLE", Toggle( sg_bcGaugeSpeed, "SPEED DIAL" ) )
+BC_ACTION( bCapCut, "BROADCAST_CAPTURE_CUT_TOGGLE", Toggle( sg_bcCaptureCut, "CUT TO THE ACTION AFTER A CAPTURE" ) )
+BC_ACTION( bFortFollow, "BROADCAST_FORTRESS_FOLLOW_TOGGLE", Toggle( sg_bcFortressFollow, "FORTRESS CAM FOLLOWS THE ACTION" ); )
 BC_ACTION( bMarker, "BROADCAST_MARKER", Marker() )
 BC_ACTION( bOper, "BROADCAST_OPERATOR_HUD", sg_bcOperator = ( sg_bcOperator + 1 ) % 3; sg_opFlash = Now(); sg_opMessage = sg_bcOperator == 0 ? "OPERATOR HUD HIDDEN" : ( sg_bcOperator == 1 ? "OPERATOR HUD: SHOW BRIEFLY" : "OPERATOR HUD: ALWAYS" ); sg_opMessageTime = Now() )
 BC_ACTION( bTrans, "BROADCAST_TRANSITION_TOGGLE", sg_bcTransition = !sg_bcTransition; Flash( sg_bcTransition ? "SHOT CHANGES GLIDE" : "SHOT CHANGES CUT" ) )
 BC_ACTION( bLower, "BROADCAST_NAME_CARD", sg_lowerThirdStart = Now(); Flash() )
 
-BC_ACTION( sChase, "BROADCAST_SHOT_CHASE", SetShot( S_CHASE, true ) )
-BC_ACTION( sHigh, "BROADCAST_SHOT_HIGH", SetShot( S_HIGH, true ) )
-BC_ACTION( sPov, "BROADCAST_SHOT_POV", SetShot( S_POV, true ) )
-BC_ACTION( sSide, "BROADCAST_SHOT_TRACKING", SetShot( S_SIDE, true ) )
-BC_ACTION( sOrbit, "BROADCAST_SHOT_ORBIT", SetShot( S_ORBIT, true ) )
-BC_ACTION( sDuel, "BROADCAST_SHOT_DUEL", SetShot( S_DUEL, true ) )
-BC_ACTION( sAction, "BROADCAST_SHOT_ACTION", SetShot( S_ACTION, true ) )
-BC_ACTION( sTact, "BROADCAST_SHOT_TACTICAL", SetShot( S_TACTICAL, true ) )
+BC_ACTION( sChase, "BROADCAST_SHOT_CHASE", ShotKey( S_CHASE ) )
+BC_ACTION( sHigh, "BROADCAST_SHOT_HIGH", ShotKey( S_HIGH ) )
+BC_ACTION( sPov, "BROADCAST_SHOT_POV", ShotKey( S_POV ) )
+BC_ACTION( sSide, "BROADCAST_SHOT_TRACKING", ShotKey( S_SIDE ) )
+BC_ACTION( sOrbit, "BROADCAST_SHOT_ORBIT", ShotKey( S_ORBIT ) )
+BC_ACTION( sDuel, "BROADCAST_SHOT_DUEL", ShotKey( S_DUEL ) )
+BC_ACTION( sAction, "BROADCAST_SHOT_ACTION", ShotKey( S_ACTION ) )
+BC_ACTION( sTact, "BROADCAST_SHOT_TACTICAL", ShotKey( S_TACTICAL ) )
 BC_ACTION( sFree, "BROADCAST_SHOT_FREE", SetShot( S_FREE, true ) )
-BC_ACTION( sFixed, "BROADCAST_SHOT_FIXED", if( sg_shot == S_FIXED ) { ++sg_fixedIndex; sg_pendingCut = true; } SetShot( S_FIXED, true ) )
+BC_ACTION( sFixed, "BROADCAST_SHOT_FIXED", if( PipModifier() ) { PipShot( S_FIXED ); return true; } if( sg_shot == S_FIXED ) { ++sg_fixedIndex; sg_pendingCut = true; } SetShot( S_FIXED, true ) )
 BC_ACTION( sNext, "BROADCAST_SHOT_NEXT", {
     int n = ( sg_shot + 1 ) % S_COUNT;
     if( n == S_FIXED ) n = S_FREE;
     if( n == S_FORTRESS && !sg_fortress ) n = S_CHASE;
     if( n == S_FORTRESS ) FortressShot(); else SetShot( n, true ); } )
-BC_ACTION( sFort, "BROADCAST_SHOT_FORTRESS", FortressShot() )
+BC_ACTION( sFort, "BROADCAST_SHOT_FORTRESS", if( PipModifier() ) PipShot( S_FORTRESS ); else FortressShot() )
 BC_ACTION( bMulti, "BROADCAST_MULTIVIEW", ToggleMultiview() )
 BC_ACTION( bLayout, "BROADCAST_LAYOUT_EDITOR", sg_BroadcastStartLayoutEditor() )
-BC_ACTION( bGauge, "BROADCAST_GAUGE_TOGGLE", Toggle( sg_bcGauge, "SPEED / RUBBER GAUGE" ) )
+BC_ACTION( bGauge, "BROADCAST_GAUGE_TOGGLE", GaugeKey() )
 BC_ACTION( t1, "BROADCAST_TAKE_1", TakeTile( 0 ) )
 BC_ACTION( t2, "BROADCAST_TAKE_2", TakeTile( 1 ) )
 BC_ACTION( t3, "BROADCAST_TAKE_3", TakeTile( 2 ) )
@@ -3491,8 +4495,8 @@ BC_ACTION( t8, "BROADCAST_TAKE_8", TakeTile( 7 ) )
 BC_ACTION( t9, "BROADCAST_TAKE_9", TakeTile( 8 ) )
 BC_ACTION( sReset, "BROADCAST_CAMERA_RESET", sg_zoom[ sg_shot ] = sg_lift[ sg_shot ] = 1; sg_freeSpeedMul = 1; Flash( "CAMERA RESET" ) )
 
-BC_ACTION( pNext, "BROADCAST_PLAYER_NEXT", { ePlayerNetID * p = Step( 1 ); if( p ) SetTarget( p, true ); } )
-BC_ACTION( pPrev, "BROADCAST_PLAYER_PREV", { ePlayerNetID * p = Step( -1 ); if( p ) SetTarget( p, true ); } )
+BC_ACTION( pNext, "BROADCAST_PLAYER_NEXT", if( PipModifier() && sg_bcPip ) { PipPlayer( 1 ); return true; } { ePlayerNetID * p = Step( 1 ); if( p ) SetTarget( p, true ); } )
+BC_ACTION( pPrev, "BROADCAST_PLAYER_PREV", if( PipModifier() && sg_bcPip ) { PipPlayer( -1 ); return true; } { ePlayerNetID * p = Step( -1 ); if( p ) SetTarget( p, true ); } )
 BC_ACTION( pLead, "BROADCAST_FOLLOW_LEADER", {
     Entry * best = 0;
     for( Entry & e: sg_world ) if( e.alive && ( !best || e.p->Score() > best->p->Score() ) ) best = &e;
@@ -3563,10 +4567,10 @@ static tConfItem< int > c_keysVersion( "BROADCAST_KEYS_VERSION", sg_bcKeysVersio
 
 void sg_BroadcastUpgradeKeys()
 {
-    if( sg_bcKeysVersion >= 2 )
+    if( sg_bcKeysVersion >= 3 )
         return;
     sg_BroadcastFirstRunKeys();
-    sg_bcKeysVersion = 2;
+    sg_bcKeysVersion = 3;
 }
 
 void sg_BroadcastFirstRunKeys()

@@ -480,7 +480,7 @@ void cleanup(eGrid *grid){
 
         sr_glOut=false;
 #ifndef DEDICATED
-        gmv::Close();       // custom client: the multiview window goes before the game window
+        gmv::CloseAll();    // custom client: the multiview windows go before the game window
 #endif
         sr_ExitDisplay();
 
@@ -1017,7 +1017,7 @@ int main(int argc,char **argv){
                     tConsole::Message( e.GetName(), e.GetDescription(), 20 );
                 }
 
-                gmv::Close();
+                gmv::CloseAll();
                 sr_ExitDisplay();
                 sr_RendererCleanup();
 
